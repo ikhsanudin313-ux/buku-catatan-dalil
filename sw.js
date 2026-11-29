@@ -3,7 +3,7 @@
  * • Font/ikon CDN: stale-while-revalidate
  * • Panggilan API Apps Script: TIDAK pernah di-cache / dicegat
  * Naikkan VERSION setiap kali Anda mengubah daftar SHELL. */
-const VERSION = 'dalil-v6';
+const VERSION = 'dalil-v7';
 const SHELL = ['./', 'index.html', 'css/style.css', 'js/config.js', 'js/api.js', 'js/app.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const RUNTIME = 'dalil-runtime-v1';
