@@ -120,7 +120,9 @@
         S.outbox.shift(); persistOutbox(); S.failed++;
         var u = undoMap[op.id]; delete undoMap[op.id];
         if (u) { try { u(); } catch (e) { /* abaikan */ } } else needReload = true;
-        toast('error', op.label + ' gagal: ' + err.message + ' (perubahan dibatalkan)');
+        var hint = '';
+        if (op.fn === 'saveDalil' && op.args[0] && (op.args[0].Jenis === 'Doa' || op.args[0].Jenis === 'Nasehat') && /Jenis|Sumber wajib|Teks Arab wajib|Terjemahan wajib/.test(err.message)) hint = ' — Backend belum diperbarui: tempel Kode.gs terbaru lalu Deploy → New version.';
+        toast('error', op.label + ' gagal: ' + err.message + hint + ' (perubahan dibatalkan)');
         syncChip(); next();
       });
     })();
@@ -213,7 +215,7 @@
       b.classList.toggle('active', on);
     });
     var t = VIEW_TITLE[view] || '';
-    if (view === 'daftar') { t = listTitle(); $('#listTitle').textContent = t; }
+    if (view === 'daftar') { t = listTitle(); $('#listTitle').textContent = t; $('#lblAddList').textContent = 'Tambah ' + nounOf(S.f.jenis); }
     if (view === 'form') t = (S.editId ? 'Ubah ' : 'Tambah ') + nounOf(S.jenis);
     $('#crumbNow').textContent = t; $('#topTitle').textContent = t;
     $('#fabAdd').style.display = (view === 'dashboard' || view === 'daftar') ? '' : 'none';
