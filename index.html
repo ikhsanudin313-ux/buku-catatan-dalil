@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Buku Catatan Dalil</title>
+  <meta name="description" content="Buku catatan pribadi dalil Al-Qur'an dan Hadis">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Dalil">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;500;600;700&family=Scheherazade+New:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <script>try{var _t=localStorage.getItem('dalil_theme');if(_t)document.documentElement.setAttribute('data-theme',_t);}catch(e){}</script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- ===== GERBANG LOGIN ===== -->
+  <div class="gate" id="gate" hidden>
+    <div class="gate-card">
+      <div class="center">
+        <div class="brand-mark" style="margin:0 auto 8px;background:var(--surface-3);color:var(--primary)"><i class="bi bi-journal-bookmark"></i></div>
+        <div class="lbl-up" style="color:var(--gold)">Private Scripture Repository</div>
+        <h1 class="h-lg" style="font-size:26px;margin:4px 0">Buku Catatan Dalil</h1>
+        <div class="muted">Arsip pribadi ayat Al-Qur'an &amp; Hadis</div>
+      </div>
+      <form id="loginForm" class="stack" style="margin-top:20px" autocomplete="on">
+        <div class="field" id="loginField">
+          <label for="loginPw">Kata sandi pemilik</label>
+          <div class="pw-row">
+            <input class="inp" id="loginPw" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" maxlength="200">
+            <button type="button" class="icon-btn" id="pwToggle" aria-label="Tampilkan kata sandi"><i class="bi bi-eye"></i></button>
+          </div>
+          <div class="err-msg" id="loginErr"></div>
+        </div>
+        <button class="btn btn-primary" id="loginBtn" type="submit" style="width:100%"><i class="bi bi-box-arrow-in-right"></i> Masuk</button>
+        <details class="srv" id="srvBox">
+          <summary>Pengaturan server</summary>
+          <div class="field" style="margin-top:10px">
+            <label for="srvUrl">URL Backend (Apps Script)</label>
+            <input class="inp" id="srvUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+            <div class="help">Salin dari Deploy → Web app → URL. Disimpan di perangkat ini.</div>
+          </div>
+        </details>
+      </form>
+    </div>
+  </div>
+
+  <div id="app" hidden>
+  <!-- ===== SIDEBAR (desktop) ===== -->
+  <aside class="sidebar" aria-label="Navigasi utama">
+    <div class="brand">
+      <div class="brand-mark"><i class="bi bi-journal-bookmark"></i></div>
+      <div><b>Buku Catatan Dalil</b><small>Private Archive</small></div>
+    </div>
+    <nav class="nav">
+      <button class="nav-item" data-act="nav" data-view="dashboard"><i class="bi bi-grid"></i> Dashboard</button>
+      <button class="nav-item" data-act="nav" data-view="daftar"><i class="bi bi-book"></i> Daftar Dalil</button>
+      <button class="nav-item" data-act="add"><i class="bi bi-plus-circle"></i> Tambah Dalil</button>
+      <button class="nav-item" data-act="nav" data-view="kategori"><i class="bi bi-folder"></i> Kelola Kategori</button>
+      <button class="nav-item" data-act="nav" data-view="pengaturan"><i class="bi bi-gear"></i> Pengaturan &amp; Cadangan</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="avatar" id="avatar">P</div>
+      <div class="who" style="flex:1"><b>Pemilik</b><small id="ownerMail">—</small></div>
+      <button class="icon-btn" data-act="logout" aria-label="Keluar" style="color:#fff"><i class="bi bi-box-arrow-right"></i></button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb"><i class="bi bi-folder2"></i> Koleksi Utama <i class="bi bi-chevron-right" style="font-size:11px"></i> <b id="crumbNow">Dashboard</b></div>
+      <div class="top-title" id="topTitle">Dashboard</div>
+      <label class="omni" aria-label="Cari dalil">
+        <i class="bi bi-search muted"></i>
+        <input id="omniInput" type="search" placeholder="Cari ayat, hadis, atau perawi..." autocomplete="off">
+        <kbd>Ctrl+K</kbd>
+      </label>
+      <div class="top-actions">
+        <span class="chip-sync" id="syncChip" role="status"><i class="bi bi-cloud-check"></i><span>Tersinkron</span></span>
+        <button class="icon-btn hide-d" data-act="goSearch" aria-label="Cari" id="btnSearchM"><i class="bi bi-search"></i></button>
+        <button class="icon-btn" data-act="theme" aria-label="Ganti mode gelap"><i class="bi bi-moon" id="themeIco"></i></button>
+      </div>
+    </header>
+
+    <main class="content">
+
+      <!-- ===== DASHBOARD ===== -->
+      <section class="view" id="v-dashboard">
+        <div class="page-head">
+          <div><div class="eyebrow">Kompilasi pribadi</div><h1 class="h-xl">Dashboard Ringkasan</h1></div>
+          <div class="spacer"></div>
+          <button class="btn btn-primary hide-m" data-act="add"><i class="bi bi-plus-lg"></i> Tambah Dalil</button>
+        </div>
+        <div class="stack">
+          <div class="grid-3" id="dashStats"><div class="card skel" style="height:96px"></div><div class="card skel" style="height:96px"></div><div class="card skel" style="height:96px"></div></div>
+          <div id="dashToday"><div class="card skel" style="height:220px"></div></div>
+          <div class="note" id="dashInsight" hidden></div>
+          <div class="grid-2">
+            <div class="card"><div class="row" style="margin-bottom:6px"><h2 class="h-md"><i class="bi bi-clock-history"></i> Dalil Terbaru</h2><span class="spacer"></span><button class="link-btn" data-act="nav" data-view="daftar">Lihat semua <i class="bi bi-chevron-right"></i></button></div><div id="dashRecent"></div></div>
+            <div class="card"><div class="row" style="margin-bottom:6px"><h2 class="h-md"><i class="bi bi-star"></i> Dalil Favorit</h2><span class="spacer"></span><button class="link-btn" data-act="favAll">Lihat semua <i class="bi bi-chevron-right"></i></button></div><div id="dashFav"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== DAFTAR ===== -->
+      <section class="view" id="v-daftar">
+        <div class="page-head">
+          <div><div class="eyebrow">Koleksi harian penuntut ilmu</div><h1 class="h-xl">Daftar Dalil</h1></div>
+          <div class="spacer"></div>
+          <button class="btn btn-ghost hide-m" data-act="csv"><i class="bi bi-download"></i> Ekspor CSV</button>
+          <button class="btn btn-primary hide-m" data-act="add"><i class="bi bi-plus-lg"></i> Tambah Dalil</button>
+        </div>
+        <div class="omnibar"><i class="bi bi-search muted"></i>
+          <input id="fQ" type="search" placeholder="Cari teks Arab, arti, ringkasan, atau sumber..." autocomplete="off" aria-label="Cari dalil">
+          <button class="icon-btn" id="fQClear" data-act="clearQ" aria-label="Hapus pencarian" hidden><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="filters">
+          <select class="sel" id="fJenis" aria-label="Jenis"><option value="">Jenis: Semua</option><option value="Al-Qur'an">Al-Qur'an</option><option value="Hadis">Hadis</option></select>
+          <select class="sel" id="fKat" aria-label="Kategori"></select>
+          <select class="sel" id="fTag" aria-label="Tag"></select>
+          <select class="sel" id="fDerajat" aria-label="Derajat hadis"><option value="">Derajat: Semua</option><option>Sahih</option><option>Hasan</option><option>Dhaif</option><option>Lainnya</option></select>
+          <select class="sel" id="fRentang" aria-label="Rentang waktu"><option value="">Kapan saja</option><option value="7">7 hari terakhir</option><option value="30">30 hari terakhir</option><option value="365">1 tahun terakhir</option></select>
+          <select class="sel" id="fUrut" aria-label="Urutan"><option value="baru">Terbaru</option><option value="lama">Terlama</option><option value="az">Sumber A–Z</option><option value="fav">Favorit dahulu</option></select>
+          <button class="tog" id="fFav" data-act="togFav"><i class="bi bi-star"></i> Hanya Favorit</button>
+        </div>
+        <div class="chips" id="fChips"></div>
+        <div class="cap muted" id="resInfo" style="margin:12px 0" role="status"></div>
+        <div class="stack" id="listCards"></div>
+        <div class="pager" id="pager"></div>
+      </section>
+
+      <!-- ===== DETAIL ===== -->
+      <section class="view" id="v-detail"><div class="narrow" id="detailBody"></div></section>
+
+      <!-- ===== FORM ===== -->
+      <section class="view" id="v-form">
+        <div class="narrow">
+          <div class="row" style="margin-bottom:12px">
+            <button class="link-btn" data-act="back"><i class="bi bi-arrow-left"></i> Kembali</button>
+            <span class="spacer"></span>
+            <button class="link-btn link-danger" id="fDelBtn" data-act="delFromForm" hidden><i class="bi bi-trash"></i> Hapus Dalil</button>
+          </div>
+          <h1 class="h-xl" id="formTitle" style="margin-bottom:16px">Tambah Dalil Baru</h1>
+          <form id="dalilForm" class="stack" autocomplete="off" novalidate>
+            <div class="alert" id="dupAlert" hidden><i class="bi bi-exclamation-triangle"></i><span id="dupText" style="flex:1"></span><button type="button" class="link-btn" id="dupLink" style="color:inherit">Lihat dalil yang ada <i class="bi bi-arrow-right"></i></button></div>
+
+            <div class="card sec">
+              <div class="sec-title"><span class="sec-no">1</span><h2 class="h-md">Informasi Sumber</h2></div>
+              <div class="field"><span class="label">Jenis Sumber <span class="req">*</span></span>
+                <div class="seg" role="group" aria-label="Jenis sumber"><button type="button" data-jenis="Al-Qur'an"><i class="bi bi-book"></i> Al-Qur'an</button><button type="button" data-jenis="Hadis"><i class="bi bi-journal-text"></i> Hadis</button></div>
+              </div>
+              <div class="field" data-f="Sumber"><label for="fSumber">Sumber <span class="req">*</span></label><input class="inp" id="fSumber" maxlength="200" placeholder="QS. Al-Baqarah: 153  /  HR. Bukhari no. 1"><div class="help">Tuliskan nama surah dan nomor ayat, atau nama kitab hadis beserta nomornya.</div><div class="err-msg"></div></div>
+              <div class="grid-2" id="hadisFields" hidden>
+                <div class="field" data-f="Perawi"><label for="fPerawi">Perawi / Sanad <span class="req">*</span></label><input class="inp" id="fPerawi" maxlength="200" placeholder="Contoh: Umar bin Khattab RA"><div class="err-msg"></div></div>
+                <div class="field" data-f="DerajatHadis"><label for="fDerajat2">Derajat Hadis</label><select class="sel" id="fDerajat2"><option value="">Belum ditentukan</option><option>Sahih</option><option>Hasan</option><option>Dhaif</option><option>Lainnya</option></select></div>
+              </div>
+            </div>
+
+            <div class="card sec">
+              <div class="sec-title"><span class="sec-no">2</span><h2 class="h-md">Teks Arab <span class="req">*</span></h2><span class="spacer"></span><span class="cap muted">Otomatis rata kanan (RTL)</span></div>
+              <div class="field" data-f="TeksArab"><textarea class="ta arab" id="fArab" dir="rtl" lang="ar" aria-label="Teks Arab" placeholder="اكتب النص هنا"></textarea><div class="err-msg"></div></div>
+            </div>
+
+            <div class="card sec">
+              <div class="sec-title"><span class="sec-no">3</span><h2 class="h-md">Terjemahan &amp; Catatan Pribadi</h2></div>
+              <div class="field" data-f="Terjemahan"><label for="fTerj">Terjemahan <span class="req">*</span></label><textarea class="ta" id="fTerj"></textarea><div class="err-msg"></div></div>
+              <div class="field"><label for="fRingkas">Ringkasan / Catatan Pribadi (Tadabbur)</label><textarea class="ta" id="fRingkas"></textarea></div>
+            </div>
+
+            <div class="card sec">
+              <div class="sec-title"><span class="sec-no">4</span><h2 class="h-md">Klasifikasi &amp; Penanda</h2></div>
+              <div class="field"><div class="row"><label for="fKategori2">Kategori</label><span class="spacer"></span><button type="button" class="link-btn" id="katNewBtn">+ Kategori baru</button></div>
+                <select class="sel" id="fKategori2"></select>
+                <div class="row" id="katNewRow" hidden style="margin-top:6px"><input class="inp" id="katNewInp" maxlength="60" placeholder="Nama kategori baru" style="flex:1"><button type="button" class="btn btn-primary btn-sm" id="katNewOk">Tambah</button></div>
+              </div>
+              <div class="field"><label for="fTagInp">Tagar / Topik</label><div class="tag-input" id="tagBox"><input id="fTagInp" placeholder="Ketik tagar lalu tekan Enter..." maxlength="40"></div></div>
+              <label class="favbox"><input type="checkbox" id="fFavChk"><span><b style="font-size:14px"><i class="bi bi-star" style="color:var(--gold)"></i> Tandai sebagai Dalil Favorit</b><br><span class="help">Dalil favorit disematkan di Dashboard untuk murajaah cepat.</span></span></label>
+            </div>
+
+            <div class="actionbar"><span class="cap muted" id="draftNote"><i class="bi bi-cloud-check"></i> Draf tersimpan otomatis</span><span class="spacer"></span><button type="button" class="btn btn-ghost" data-act="cancelForm">Batal</button><button type="submit" class="btn btn-primary" id="formSave"><i class="bi bi-save"></i> Simpan Dalil</button></div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ===== KATEGORI ===== -->
+      <section class="view" id="v-kategori">
+        <div class="narrow">
+          <div class="page-head"><div><div class="eyebrow">Penataan koleksi</div><h1 class="h-xl">Kategori</h1></div></div>
+          <div class="card stack">
+            <form class="row" id="katAddForm" autocomplete="off"><input class="inp" id="katAddInp" maxlength="60" placeholder="Nama kategori baru" style="flex:1;min-width:160px" aria-label="Nama kategori baru"><button class="btn btn-primary" type="submit"><i class="bi bi-plus-lg"></i> Tambah Kategori</button></form>
+            <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nama Kategori</th><th>Dalil</th><th></th></tr></thead><tbody id="katBody"></tbody></table></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== PENGATURAN ===== -->
+      <section class="view" id="v-pengaturan">
+        <div class="narrow stack">
+          <div class="page-head" style="margin:0"><div><div class="eyebrow">Preferensi</div><h1 class="h-xl">Pengaturan &amp; Cadangan</h1></div></div>
+
+          <div class="card stack hide-standalone" id="installCard">
+            <h2 class="h-md"><i class="bi bi-phone"></i> Pasang di HP</h2>
+            <div class="muted">Pasang sebagai aplikasi agar terbuka layar penuh dari layar utama dan tetap bisa dibaca saat offline.</div>
+            <button class="btn btn-primary" id="installBtn" hidden><i class="bi bi-download"></i> Pasang Aplikasi</button>
+            <ol class="install-steps">
+              <li><b>Android (Chrome):</b> menu ⋮ → <i>Instal aplikasi</i> / <i>Tambahkan ke layar utama</i>.</li>
+              <li><b>iPhone (Safari):</b> tombol Bagikan → <i>Tambah ke Layar Utama</i>.</li>
+            </ol>
+          </div>
+
+          <div class="card stack">
+            <h2 class="h-md"><i class="bi bi-palette"></i> Tampilan</h2>
+            <div class="field"><label for="setArab">Ukuran huruf Arab: <span id="setArabVal">30</span> px</label><input type="range" id="setArab" min="22" max="44" step="1"></div>
+            <div class="arab-block" dir="rtl" lang="ar" id="setPreview">إِنَّ مَعَ الْعُسْرِ يُسْرًا</div>
+            <div class="row"><div><b>Mode gelap</b><div class="help">Nyaman dibaca pada malam hari.</div></div><span class="spacer"></span><label class="switch"><input type="checkbox" id="setDark" aria-label="Mode gelap"><i></i></label></div>
+          </div>
+
+          <div class="card stack">
+            <h2 class="h-md"><i class="bi bi-cloud-arrow-up"></i> Cadangan</h2>
+            <div class="muted" id="bkInfo">Cadangan terakhir: belum ada</div>
+            <div class="row"><button class="btn btn-primary" id="bkNow" data-act="backup"><i class="bi bi-cloud-arrow-up"></i> Cadangkan Sekarang</button><button class="btn btn-ghost" data-act="csv"><i class="bi bi-download"></i> Ekspor Semua (CSV)</button><a class="btn btn-ghost" id="bkFolder" target="_blank" rel="noopener" style="text-decoration:none" hidden><i class="bi bi-folder2-open"></i> Buka Folder Drive</a></div>
+            <div class="help">Cadangan otomatis berjalan setiap hari Minggu dini hari. Disimpan sebagai CSV di Google Drive Anda (12 terbaru).</div>
+          </div>
+
+          <div class="card stack">
+            <h2 class="h-md"><i class="bi bi-shield-lock"></i> Keamanan</h2>
+            <form class="stack" id="pwForm" autocomplete="off">
+              <div class="field"><label for="pwOld">Kata sandi lama</label><input class="inp" id="pwOld" type="password" autocomplete="current-password"></div>
+              <div class="field"><label for="pwNew">Kata sandi baru</label><input class="inp" id="pwNew" type="password" autocomplete="new-password" placeholder="Min. 10 karakter, huruf &amp; angka"></div>
+              <div class="field"><label for="pwNew2">Ulangi kata sandi baru</label><input class="inp" id="pwNew2" type="password" autocomplete="new-password"></div>
+              <button class="btn btn-primary" type="submit" id="pwBtn" style="align-self:flex-start"><i class="bi bi-key"></i> Ganti Kata Sandi</button>
+            </form>
+            <div class="row" style="border-top:1px solid var(--border);padding-top:12px">
+              <button class="btn btn-ghost" data-act="logout"><i class="bi bi-box-arrow-right"></i> Keluar</button>
+              <button class="btn btn-ghost link-danger" data-act="logoutAll"><i class="bi bi-phone-vibrate"></i> Keluar dari semua perangkat</button>
+            </div>
+          </div>
+
+          <div class="card stack">
+            <h2 class="h-md"><i class="bi bi-person-lock"></i> Akun</h2>
+            <div class="field"><label>Email pemilik</label><input class="inp" id="setMail" readonly></div>
+            <a class="link-btn" id="sheetLink" target="_blank" rel="noopener" hidden><i class="bi bi-table"></i> Buka database (Google Sheets)</a>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <button class="fab" data-act="add" aria-label="Tambah dalil" id="fabAdd"><i class="bi bi-plus-lg"></i></button>
+
+  <nav class="bottom-nav" aria-label="Navigasi bawah">
+    <button class="bn-item" data-act="nav" data-view="dashboard"><i class="bi bi-grid"></i>Beranda</button>
+    <button class="bn-item" data-act="nav" data-view="daftar"><i class="bi bi-book"></i>Dalil</button>
+    <button class="bn-item bn-add" data-act="add" aria-label="Tambah dalil"><span><i class="bi bi-plus-lg"></i></span></button>
+    <button class="bn-item" data-act="nav" data-view="kategori"><i class="bi bi-folder"></i>Kategori</button>
+    <button class="bn-item" data-act="nav" data-view="pengaturan"><i class="bi bi-gear"></i>Atur</button>
+  </nav>
+  </div><!-- /#app -->
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div class="modal-bg" id="modalBg"><div class="modal" role="dialog" aria-modal="true" id="modalBox"></div></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
