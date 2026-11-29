@@ -121,7 +121,7 @@
         var u = undoMap[op.id]; delete undoMap[op.id];
         if (u) { try { u(); } catch (e) { /* abaikan */ } } else needReload = true;
         var hint = '';
-        if (op.fn === 'saveDalil' && op.args[0] && (op.args[0].Jenis === 'Doa' || op.args[0].Jenis === 'Nasehat') && /Jenis|Sumber wajib|Teks Arab wajib|Terjemahan wajib/.test(err.message)) hint = ' — Backend belum diperbarui: tempel Kode.gs terbaru lalu Deploy → New version.';
+        if (op.fn === 'saveDalil' && op.args[0] && (op.args[0].Jenis === 'Doa' || op.args[0].Jenis === 'Nasehat') && (/Jenis|Sumber wajib|Teks Arab wajib|Terjemahan wajib/.test(err.message) || (/Judul wajib/.test(err.message) && op.args[0].Judul))) hint = ' — Backend belum diperbarui: tempel Kode.gs terbaru lalu Deploy → New version.';
         toast('error', op.label + ' gagal: ' + err.message + hint + ' (perubahan dibatalkan)');
         syncChip(); next();
       });
@@ -433,6 +433,7 @@
     $('#lblSumber').textContent = dalil ? 'Sumber' : (j === 'Nasehat' ? 'Pemberi nasehat / sumber (opsional)' : 'Sumber (opsional)');
     $('#fSumber').placeholder = dalil ? 'QS. Al-Baqarah: 153  /  HR. Bukhari no. 1' : (j === 'Nasehat' ? 'Contoh: Ustadz ..., kajian Jumat' : 'Contoh: QS. Yunus: 87');
     $('#helpSumber').hidden = !dalil;
+    $('#lblSave').textContent = 'Simpan ' + nounOf(j);
     $('#lblTerj').textContent = j === 'Nasehat' ? 'Isi Nasehat' : (j === 'Doa' ? 'Arti / Terjemahan' : 'Terjemahan');
     $('#helpJudul').textContent = dalil ? 'Opsional. Jika kosong, daftar memakai Sumber sebagai judul.' : 'Wajib. Contoh: ' + (j === 'Doa' ? "Do'a mohon ampunan" : 'Menjaga lisan');
     if (!S.editId && S.view === 'form') $('#formTitle').textContent = 'Tambah ' + nounOf(j) + ' Baru';
