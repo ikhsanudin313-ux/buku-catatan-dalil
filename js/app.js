@@ -57,8 +57,13 @@
       Ringkasan: r.Ringkasan || '', Kategori: r.Kategori || '', Tag: (r._tags || []).join(','), DerajatHadis: r.DerajatHadis || '',
       Favorit: !!r.Favorit, TanggalCatat: r.TanggalCatat };
   }
-  function ttl(r) { return r.Judul || r.Sumber; }
+  function ttl(r) { return r.Judul || r.Sumber || '(tanpa judul)'; }
+  function isDalil(r) { return r.Jenis === "Al-Qur'an" || r.Jenis === 'Hadis'; }
+  function nounOf(j) { return j === 'Doa' ? "Do'a" : (j === 'Nasehat' ? 'Nasehat' : 'Dalil'); }
+  function lblIsi(r) { return r.Jenis === 'Doa' ? 'Arti' : (r.Jenis === 'Nasehat' ? 'Isi Nasehat' : 'Terjemahan'); }
+  function listTitle() { return S.f.jenis === 'Doa' ? "Do'a Pilihan" : (S.f.jenis === 'Nasehat' ? 'Nasehat' : 'Daftar Dalil'); }
   function byId(id) { for (var i = 0; i < S.dalil.length; i++) if (S.dalil[i].ID === id) return S.dalil[i]; return null; }
+  function sortedDalil() { return sortedAll().filter(isDalil); }
   function sortedAll() { return S.dalil.slice().sort(function (a, b) { return b._ts - a._ts; }); }
   function fmtDate(ts) {
     if (!ts) return '';
@@ -197,12 +202,19 @@
     if (opt.detailId !== undefined) S.detailId = opt.detailId;
     $$('.view').forEach(function (v) { v.classList.toggle('active', v.id === 'v-' + view); });
     var navView = view === 'detail' ? 'daftar' : (view === 'form' ? (S.editId ? 'daftar' : 'add') : view);
+    if (navView === 'daftar') {
+      var cj = S.f.jenis, rr = view === 'detail' ? byId(S.detailId) : (view === 'form' && S.editId ? byId(S.editId) : null);
+      if (rr) cj = rr.Jenis;
+      navView = cj === 'Doa' ? 'doa' : (cj === 'Nasehat' ? 'nasehat' : 'daftar');
+    }
+    if (view !== 'form') stopMic();
     $$('.nav-item,.bn-item').forEach(function (b) {
       var on = b.getAttribute('data-view') === navView || (navView === 'add' && b.getAttribute('data-act') === 'add' && b.classList.contains('nav-item'));
       b.classList.toggle('active', on);
     });
     var t = VIEW_TITLE[view] || '';
-    if (view === 'form') t = S.editId ? 'Ubah Dalil' : 'Tambah Dalil';
+    if (view === 'daftar') { t = listTitle(); $('#listTitle').textContent = t; }
+    if (view === 'form') t = (S.editId ? 'Ubah ' : 'Tambah ') + nounOf(S.jenis);
     $('#crumbNow').textContent = t; $('#topTitle').textContent = t;
     $('#fabAdd').style.display = (view === 'dashboard' || view === 'daftar') ? '' : 'none';
     renderView(view);
@@ -230,18 +242,18 @@
    *  DASHBOARD
    * ========================================================== */
   function renderDashboard() {
-    var d = S.dalil, q = d.filter(function (x) { return x.Jenis === "Al-Qur'an"; }).length, h = d.length - q;
+    var d = S.dalil.filter(isDalil), nD = S.dalil.filter(function (x) { return x.Jenis === 'Doa'; }).length, nN = S.dalil.filter(function (x) { return x.Jenis === 'Nasehat'; }).length, q = d.filter(function (x) { return x.Jenis === "Al-Qur'an"; }).length, h = d.length - q;
     var fav = d.filter(function (x) { return x.Favorit; });
     var bulan = d.filter(function (x) { return Date.now() - x._ts < 30 * 86400000; }).length;
     $('#dashStats').innerHTML =
-      stat('Total Dalil Tersimpan', d.length, 'bi-book', '', '+' + bulan + ' dalam 30 hari • ' + q + " Qur'an • " + h + ' Hadis') +
+      stat('Total Dalil Tersimpan', d.length, 'bi-book', '', '+' + bulan + ' dalam 30 hari • ' + q + " Qur'an • " + h + ' Hadis' + (nD || nN ? ' • ' + nD + " Do'a • " + nN + ' Nasehat' : '')) +
       stat('Dalil Favorit', fav.length, 'bi-star', 'gold', d.length ? Math.round(fav.length / d.length * 100) + '% dari koleksi' : 'Belum ada') +
       stat('Kategori Tematik', S.kategori.length, 'bi-folder', 'blue', S.kategori.slice(0, 3).map(function (k) { return k.NamaKategori; }).join(', ') || 'Belum ada');
 
-    var cur = d.length ? sortedAll()[(dayOfYear() + S.todayOffset) % d.length] : null;
+    var cur = d.length ? sortedDalil()[(dayOfYear() + S.todayOffset) % d.length] : null;
     $('#dashToday').innerHTML = cur ? todayCard(cur) : '<div class="card empty"><div class="ico"><i class="bi bi-journal-plus"></i></div><h2 class="h-md">Belum ada dalil</h2><p class="muted">Mulai catat dalil pertama Anda.</p><button class="btn btn-primary" data-act="add"><i class="bi bi-plus-lg"></i> Tambah Dalil</button></div>';
 
-    var rec = sortedAll().slice(0, 5);
+    var rec = sortedDalil().slice(0, 5);
     $('#dashRecent').innerHTML = rec.length ? rec.map(miniRow).join('') : '<div class="muted" style="padding:12px 0">Belum ada dalil.</div>';
     $('#dashFav').innerHTML = fav.length ? fav.slice(0, 5).map(miniRow).join('') : '<div class="muted" style="padding:12px 0">Tandai bintang pada dalil untuk menjadikannya favorit.</div>';
 
@@ -261,7 +273,7 @@
   }
   function miniRow(r) {
     return '<button class="mini" data-act="open" data-id="' + esc(r.ID) + '">' + jenisBadge(r) +
-      '<span class="t"><b>' + esc(ttl(r)) + '</b><span>' + esc(r.Judul ? r.Sumber : r.Terjemahan) + '</span></span>' + derajatBadge(r) +
+      '<span class="t"><b>' + esc(ttl(r)) + '</b><span>' + esc(r.Judul && r.Sumber ? r.Sumber : (r.Terjemahan || r.TeksArab)) + '</span></span>' + derajatBadge(r) +
       (r.Favorit ? '<i class="bi bi-star-fill" style="color:var(--gold)"></i>' : '') + '</button>';
   }
   function todayCard(r) {
@@ -274,6 +286,8 @@
       (r._tags.length ? '<div class="dc-meta">' + r._tags.map(function (t) { return '<span class="pill tag">#' + esc(t) + '</span>'; }).join('') + '</div>' : '') + '</div>';
   }
   function jenisBadge(r) {
+    if (r.Jenis === 'Doa') return '<span class="badge b-neutral"><i class="bi bi-hearts"></i> Do\'a</span>';
+    if (r.Jenis === 'Nasehat') return '<span class="badge b-neutral"><i class="bi bi-chat-quote"></i> Nasehat</span>';
     return r.Jenis === 'Hadis' ? '<span class="badge b-hadis"><i class="bi bi-journal-text"></i> Hadis</span>' : '<span class="badge b-quran"><i class="bi bi-book"></i> Al-Qur\'an</span>';
   }
   function derajatBadge(r) {
@@ -301,7 +315,7 @@
   function filtered() {
     var f = S.f, toks = norm(f.q).split(' ').filter(Boolean), now = Date.now();
     var out = S.dalil.filter(function (r) {
-      if (f.jenis && r.Jenis !== f.jenis) return false;
+      if (f.jenis) { if (r.Jenis !== f.jenis) return false; } else if (!toks.length && !isDalil(r)) return false;
       if (f.kat && r.Kategori !== f.kat) return false;
       if (f.tag && r._tags.indexOf(f.tag) === -1) return false;
       if (f.derajat && r.DerajatHadis !== f.derajat) return false;
@@ -319,22 +333,22 @@
     return out;
   }
   function renderList() {
-    var f = S.f, res = filtered(), total = S.dalil.length;
+    var f = S.f, res = filtered(), noun = nounOf(f.jenis).toLowerCase(), total = S.dalil.filter(function (r) { return f.jenis ? r.Jenis === f.jenis : isDalil(r); }).length;
     var pages = Math.max(1, Math.ceil(res.length / PAGE_SIZE));
     if (S.page > pages) S.page = pages;
     var slice = res.slice((S.page - 1) * PAGE_SIZE, S.page * PAGE_SIZE);
     $('#fQClear').hidden = !f.q;
     $('#fFav').classList.toggle('on', f.fav);
     $('#fFav i').className = 'bi ' + (f.fav ? 'bi-star-fill' : 'bi-star');
-    $('#resInfo').textContent = res.length ? 'Menampilkan ' + slice.length + ' dari ' + res.length + ' dalil' + (res.length !== total ? ' (total ' + total + ')' : '') : '';
+    $('#resInfo').textContent = res.length ? 'Menampilkan ' + slice.length + ' dari ' + res.length + ' ' + noun + (res.length !== total ? ' (total ' + total + ')' : '') : '';
     var chips = [];
     if (f.jenis) chips.push(['jenis', 'Jenis: ' + f.jenis]); if (f.kat) chips.push(['kat', 'Kategori: ' + f.kat]);
     if (f.tag) chips.push(['tag', '#' + f.tag]); if (f.derajat) chips.push(['derajat', 'Derajat: ' + f.derajat]);
     if (f.rentang) chips.push(['rentang', f.rentang + ' hari terakhir']); if (f.fav) chips.push(['fav', 'Favorit saja']);
     $('#fChips').innerHTML = chips.length ? chips.map(function (c) { return '<span class="fchip">' + esc(c[1]) + '<button data-act="clearF" data-k="' + c[0] + '" aria-label="Hapus filter"><i class="bi bi-x"></i></button></span>'; }).join('') + '<button class="link-btn" data-act="resetF">Reset semua</button>' : '';
     if (!res.length) {
-      $('#listCards').innerHTML = '<div class="card empty"><div class="ico"><i class="bi bi-search"></i></div><h2 class="h-md">' + (total ? 'Tidak ada dalil yang cocok' : 'Belum ada dalil') + '</h2><p class="muted">' + (total ? 'Periksa kata kunci atau longgarkan filter.' : 'Mulai catat dalil pertama Anda.') + '</p>' +
-        (total ? '<button class="btn btn-ghost" data-act="resetF">Reset filter</button>' : '<button class="btn btn-primary" data-act="add"><i class="bi bi-plus-lg"></i> Tambah Dalil</button>') + '</div>';
+      $('#listCards').innerHTML = '<div class="card empty"><div class="ico"><i class="bi bi-search"></i></div><h2 class="h-md">' + (total ? 'Tidak ada ' + noun + ' yang cocok' : 'Belum ada ' + noun) + '</h2><p class="muted">' + (total ? 'Periksa kata kunci atau longgarkan filter.' : 'Mulai mencatat ' + noun + ' pertama Anda.') + '</p>' +
+        (total ? '<button class="btn btn-ghost" data-act="resetF">Reset filter</button>' : '<button class="btn btn-primary" data-act="add"><i class="bi bi-plus-lg"></i> Tambah</button>') + '</div>';
       $('#pager').innerHTML = ''; return;
     }
     $('#listCards').innerHTML = slice.map(function (r, i) { return card(r, f.q, (S.page - 1) * PAGE_SIZE + i + 1); }).join('');
@@ -352,14 +366,15 @@
   function card(r, q, no) {
     return '<article class="card dalil-card hover"><div class="dc-head"><span class="no-badge">' + no + '</span>' + jenisBadge(r) + derajatBadge(r) +
       '<button class="dc-src" data-act="open" data-id="' + esc(r.ID) + '">' + esc(ttl(r)) + '</button><span class="spacer"></span>' + starBtn(r) + '</div>' +
-      (r.Judul ? '<div class="cap muted" style="margin:-4px 0 6px">' + esc(r.Sumber) + '</div>' : '') + '<div class="arab-block" dir="rtl" lang="ar">' + esc(r.TeksArab) + '</div>' +
-      '<div class="lbl-up">Terjemahan</div><div class="dc-tr">' + hl(r.Terjemahan, q) + '</div>' +
+      (r.Judul && r.Sumber ? '<div class="cap muted" style="margin:-4px 0 6px">' + esc(r.Sumber) + '</div>' : '') + (r.TeksArab ? '<div class="arab-block" dir="rtl" lang="ar">' + esc(r.TeksArab) + '</div>' : '') +
+      (r.Terjemahan ? '<div class="lbl-up">' + lblIsi(r) + '</div><div class="dc-tr">' + hl(r.Terjemahan, q) + '</div>' : '') +
       (r.Ringkasan ? '<div class="note"><span class="lbl">Catatan pribadi</span>' + hl(r.Ringkasan.length > 220 ? r.Ringkasan.slice(0, 220) + '…' : r.Ringkasan, q) + '</div>' : '') +
       '<div class="dc-meta">' + (r.Kategori ? '<span class="pill cat">' + esc(r.Kategori) + '</span>' : '') +
       r._tags.map(function (t) { return '<span class="pill tag">#' + esc(t) + '</span>'; }).join('') + '<span class="cap muted">Ditambahkan ' + esc(rel(r._ts).toLowerCase()) + '</span></div>' +
       '<div class="dc-actions"><button class="btn btn-ghost" data-act="copy" data-id="' + esc(r.ID) + '"><i class="bi bi-clipboard"></i> Salin</button>' +
       '<button class="btn btn-ghost" data-act="edit" data-id="' + esc(r.ID) + '"><i class="bi bi-pencil"></i> Ubah</button>' +
-      '<button class="btn btn-soft" data-act="open" data-id="' + esc(r.ID) + '"><i class="bi bi-box-arrow-up-right"></i> Rincian</button></div></article>';
+      '<button class="btn btn-soft" data-act="open" data-id="' + esc(r.ID) + '"><i class="bi bi-box-arrow-up-right"></i> Rincian</button>' +
+      '<button class="btn btn-ghost link-danger" data-act="del" data-id="' + esc(r.ID) + '"><i class="bi bi-trash"></i> Hapus</button></div></article>';
   }
   function syncOmni() { $('#omniInput').value = S.f.q; $('#fQ').value = S.f.q; }
   var qTimer;
@@ -384,18 +399,18 @@
       '<button class="icon-btn" data-act="share" data-id="' + esc(r.ID) + '" aria-label="Bagikan"><i class="bi bi-share"></i></button>' +
       '<button class="icon-btn" data-act="pdf" data-id="' + esc(r.ID) + '" aria-label="Ekspor PDF"><i class="bi bi-filetype-pdf"></i></button>' +
       '<button class="btn btn-soft btn-sm" data-act="edit" data-id="' + esc(r.ID) + '"><i class="bi bi-pencil"></i> Edit</button>' +
-      '<button class="icon-btn link-danger" data-act="del" data-id="' + esc(r.ID) + '" aria-label="Hapus"><i class="bi bi-trash"></i></button></div>' +
+      '<button class="btn btn-ghost link-danger" data-act="del" data-id="' + esc(r.ID) + '"><i class="bi bi-trash"></i> Hapus</button></div>' +
       '<div class="row" style="margin:16px 0 6px">' + jenisBadge(r) + derajatBadge(r) + '</div>' +
-      '<h1 class="h-xl" style="margin-bottom:4px">' + esc(ttl(r)) + '</h1>' + (r.Judul ? '<div class="muted" style="margin-bottom:6px">' + esc(r.Sumber) + '</div>' : '') +
+      '<h1 class="h-xl" style="margin-bottom:4px">' + esc(ttl(r)) + '</h1>' + (r.Judul && r.Sumber ? '<div class="muted" style="margin-bottom:6px">' + esc(r.Sumber) + '</div>' : '') +
       '<div class="cap muted row" style="gap:14px">' + (r.Perawi ? '<span><i class="bi bi-person"></i> ' + esc(r.Perawi) + '</span>' : '') + '<span><i class="bi bi-clock"></i> Dicatat ' + esc(fmtDate(r._ts)) + '</span></div>' +
-      '<div class="arab-block big" dir="rtl" lang="ar" style="margin:16px 0">' + esc(r.TeksArab) + '</div>' +
-      '<div class="reader"><h3>Terjemahan Bahasa Indonesia</h3><div class="card"><p style="font-style:italic">' + esc(r.Terjemahan) + '</p></div>' +
+      (r.TeksArab ? '<div class="arab-block big" dir="rtl" lang="ar" style="margin:16px 0">' + esc(r.TeksArab) + '</div>' : '<div style="height:12px"></div>') +
+      '<div class="reader">' + (r.Terjemahan ? '<h3>' + (r.Jenis === 'Nasehat' ? 'Isi Nasehat' : (r.Jenis === 'Doa' ? 'Arti Do\'a' : 'Terjemahan Bahasa Indonesia')) + '</h3><div class="card"><p style="' + (isDalil(r) ? 'font-style:italic' : 'white-space:pre-wrap') + '">' + esc(r.Terjemahan) + '</p></div>' : '') +
       (r.Ringkasan ? '<h3>Catatan Perenungan <span class="badge b-neutral" style="margin-left:auto">Catatan Pribadi</span></h3><div class="card" style="border-left:4px solid var(--primary)"><div class="body">' + esc(r.Ringkasan) + '</div></div>' : '') + '</div>' +
       '<div class="card row" style="margin-top:16px">' + (r.Kategori ? '<span class="cap muted"><i class="bi bi-folder2"></i> Kategori:</span><span class="pill cat">' + esc(r.Kategori) + '</span>' : '') +
       r._tags.map(function (t) { return '<span class="pill tag">#' + esc(t) + '</span>'; }).join('') + '</div>' +
       (related.length ? '<div class="card" style="margin-top:16px"><h2 class="h-md" style="margin-bottom:4px"><i class="bi bi-diagram-2"></i> Dalil terkait</h2>' + related.map(miniRow).join('') + '</div>' : '') +
-      '<div class="pager-nav" style="margin-top:16px"><button class="pn" data-act="open" data-id="' + (prev ? esc(prev.ID) : '') + '"' + (prev ? '' : ' disabled') + '><small><i class="bi bi-arrow-left"></i> Dalil Sebelumnya</small><b>' + (prev ? esc(prev.Sumber) : '—') + '</b></button>' +
-      '<button class="pn next" data-act="open" data-id="' + (next ? esc(next.ID) : '') + '"' + (next ? '' : ' disabled') + '><small>Dalil Selanjutnya <i class="bi bi-arrow-right"></i></small><b>' + (next ? esc(next.Sumber) : '—') + '</b></button></div>';
+      '<div class="pager-nav" style="margin-top:16px"><button class="pn" data-act="open" data-id="' + (prev ? esc(prev.ID) : '') + '"' + (prev ? '' : ' disabled') + '><small><i class="bi bi-arrow-left"></i> Dalil Sebelumnya</small><b>' + (prev ? esc(ttl(prev)) : '—') + '</b></button>' +
+      '<button class="pn next" data-act="open" data-id="' + (next ? esc(next.ID) : '') + '"' + (next ? '' : ' disabled') + '><small>Dalil Selanjutnya <i class="bi bi-arrow-right"></i></small><b>' + (next ? esc(ttl(next)) : '—') + '</b></button></div>';
   }
 
   /* ==========================================================
@@ -407,8 +422,18 @@
   }
   function setJenis(j) {
     S.jenis = j;
+    var dalil = j === "Al-Qur'an" || j === 'Hadis';
     $$('#dalilForm .seg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-jenis') === j); });
     $('#hadisFields').hidden = j !== 'Hadis';
+    $('#secArab').hidden = j === 'Nasehat';
+    $('#reqArab').hidden = !dalil; $('#reqTerj').hidden = j === 'Doa';
+    $('#reqSumber').hidden = !dalil; $('#reqJudul').hidden = dalil;
+    $('#lblSumber').textContent = dalil ? 'Sumber' : (j === 'Nasehat' ? 'Pemberi nasehat / sumber (opsional)' : 'Sumber (opsional)');
+    $('#fSumber').placeholder = dalil ? 'QS. Al-Baqarah: 153  /  HR. Bukhari no. 1' : (j === 'Nasehat' ? 'Contoh: Ustadz ..., kajian Jumat' : 'Contoh: QS. Yunus: 87');
+    $('#helpSumber').hidden = !dalil;
+    $('#lblTerj').textContent = j === 'Nasehat' ? 'Isi Nasehat' : (j === 'Doa' ? 'Arti / Terjemahan' : 'Terjemahan');
+    $('#helpJudul').textContent = dalil ? 'Opsional. Jika kosong, daftar memakai Sumber sebagai judul.' : 'Wajib. Contoh: ' + (j === 'Doa' ? "Do'a mohon ampunan" : 'Menjaga lisan');
+    if (!S.editId && S.view === 'form') $('#formTitle').textContent = 'Tambah ' + nounOf(j) + ' Baru';
   }
   function renderTags() {
     $$('#tagBox .tchip').forEach(function (n) { n.remove(); });
@@ -431,12 +456,12 @@
     clearErrors();
     if (!r) { try { d = JSON.parse(lsGet(DRAFT_KEY) || 'null'); } catch (e) { d = null; } }
     var src = r || d || {};
-    setJenis(src.Jenis || "Al-Qur'an");
+    setJenis(src.Jenis || (S.view === 'daftar' && (S.f.jenis === 'Doa' || S.f.jenis === 'Nasehat') ? S.f.jenis : "Al-Qur'an"));
     $('#fJudul').value = src.Judul || ''; $('#fSumber').value = src.Sumber || ''; $('#fPerawi').value = src.Perawi || ''; $('#fDerajat2').value = src.DerajatHadis || '';
     $('#fArab').value = src.TeksArab || ''; $('#fTerj').value = src.Terjemahan || ''; $('#fRingkas').value = src.Ringkasan || '';
     fillKatSelect(src.Kategori || ''); S.tags = (r ? r._tags : (src.tags || [])).slice(); renderTags();
     $('#fFavChk').checked = !!src.Favorit;
-    $('#formTitle').textContent = r ? 'Ubah Dalil' : 'Tambah Dalil Baru';
+    $('#formTitle').textContent = (r ? 'Ubah ' : 'Tambah ') + nounOf(S.jenis) + (r ? '' : ' Baru');
     $('#fDelBtn').hidden = !r; $('#draftNote').style.visibility = r ? 'hidden' : 'visible';
     $('#katNewRow').hidden = true;
     go('form', { push: !!push });
@@ -466,11 +491,14 @@
     else box.hidden = true;
   }
   function validateForm(d) {
-    var e = {};
-    if (!d.Sumber) e.Sumber = 'Sumber wajib diisi.';
-    if (d.Jenis === 'Hadis' && !d.Perawi) e.Perawi = 'Nama perawi wajib diisi untuk Hadis.';
-    if (!d.TeksArab) e.TeksArab = 'Teks Arab wajib diisi.';
-    if (!d.Terjemahan) e.Terjemahan = 'Terjemahan wajib diisi.';
+    var e = {}, dalil = d.Jenis === "Al-Qur'an" || d.Jenis === 'Hadis';
+    if (dalil && !d.Sumber) e.Sumber = 'Sumber wajib diisi.';
+    if (!dalil && !d.Judul) e.Judul = 'Judul wajib diisi.';
+    if (dalil) {
+      if (!d.TeksArab) e.TeksArab = 'Teks Arab wajib diisi.';
+      if (!d.Terjemahan) e.Terjemahan = 'Terjemahan wajib diisi.';
+    } else if (d.Jenis === 'Doa') { if (!d.TeksArab && !d.Terjemahan) e.Terjemahan = 'Isi do\'a wajib diisi (teks Arab atau artinya).'; }
+    else if (!d.Terjemahan) e.Terjemahan = 'Isi nasehat wajib diisi.';
     clearErrors();
     var first = null;
     Object.keys(e).forEach(function (k) {
@@ -483,7 +511,7 @@
   function submitForm(ev) {
     ev.preventDefault();
     if ($('#formSave').disabled) return;
-    addTag($('#fTagInp').value);
+    stopMic(); addTag($('#fTagInp').value);
     var d = collectForm(); if (!validateForm(d)) return;
     var now = new Date().toISOString(), rec;
     if (S.editId) {
@@ -495,7 +523,7 @@
       enqueue('Menyimpan dalil', ['saveDalil', payload(rec)], function () {
         var i = S.dalil.findIndex(function (x) { return x.ID === rec.ID; }); if (i > -1) S.dalil[i] = snapshot; refreshAll();
       });
-      toast('success', 'Dalil diperbarui.');
+      toast('success', 'Perubahan disimpan.');
       refreshAll(); S.stack = []; go('detail', { detailId: rec.ID });
     } else {
       rec = prep(Object.assign({ ID: uuid(), TanggalCatat: now, DiperbaruiPada: now }, d, { Tag: d.tags.join(',') }));
@@ -503,7 +531,7 @@
       enqueue('Menyimpan dalil', ['saveDalil', payload(rec)], function () {
         S.dalil = S.dalil.filter(function (x) { return x.ID !== rec.ID; }); refreshAll();
       });
-      lsDel(DRAFT_KEY); toast('success', 'Dalil disimpan.');
+      clearTimeout(draftTimer); lsDel(DRAFT_KEY); toast('success', 'Tersimpan.');
       fillTagFilter(); S.stack = []; S.page = 1; go('daftar');
     }
   }
@@ -517,7 +545,7 @@
   }
   function deleteDalil(id) {
     var r = byId(id); if (!r) return;
-    confirmBox('Hapus dalil ini?', r.Sumber + ' akan dihapus permanen dari arsip.', 'Hapus', true).then(function (ok) {
+    confirmBox('Hapus ' + nounOf(r.Jenis).toLowerCase() + ' ini?', ttl(r) + ' akan dihapus permanen dari arsip.', 'Hapus', true).then(function (ok) {
       if (!ok) return;
       var idx = S.dalil.indexOf(r); S.dalil.splice(idx, 1);
       enqueue('Menghapus dalil', ['deleteDalil', id], function () { S.dalil.splice(idx, 0, r); refreshAll(); });
@@ -526,7 +554,8 @@
     });
   }
   function plainText(r) {
-    return (r.Judul ? r.Judul + '\n' : '') + r.Sumber + (r.Perawi ? ' (' + r.Perawi + ')' : '') + '\n\n' + r.TeksArab + '\n\n' + r.Terjemahan + (r.Ringkasan ? '\n\nCatatan: ' + r.Ringkasan : '');
+    var head = [r.Judul, (r.Sumber || '') + (r.Perawi ? ' (' + r.Perawi + ')' : '')].filter(function (x) { return x && x.trim(); }).join('\n');
+    return [head, r.TeksArab, r.Terjemahan, r.Ringkasan ? 'Catatan: ' + r.Ringkasan : ''].filter(Boolean).join('\n\n');
   }
   function copyText(t) {
     function fallback() {
@@ -543,7 +572,7 @@
   function doCopy(id) { var r = byId(id); if (!r) return; copyText(plainText(r)).then(function (ok) { toast(ok ? 'success' : 'error', ok ? 'Dalil disalin.' : 'Gagal menyalin.'); }); }
   function doShare(id) {
     var r = byId(id); if (!r) return;
-    if (navigator.share) { navigator.share({ title: r.Sumber, text: plainText(r) }).catch(function () { /* dibatalkan */ }); }
+    if (navigator.share) { navigator.share({ title: ttl(r), text: plainText(r) }).catch(function () { /* dibatalkan */ }); }
     else doCopy(id);
   }
   function b64Url(b64) {
@@ -646,7 +675,16 @@
    *  EVENT (delegasi) & INISIALISASI
    * ========================================================== */
   var ACT = {
-    nav: function (el) { S.editId = null; go(el.getAttribute('data-view'), { reset: true }); },
+    nav: function (el) {
+      S.editId = null;
+      var v = el.getAttribute('data-view');
+      if (v === 'doa' || v === 'nasehat') {
+        S.f = { q: '', jenis: v === 'doa' ? 'Doa' : 'Nasehat', kat: '', tag: '', derajat: '', rentang: '', urut: S.f.urut, fav: false };
+        S.page = 1; syncFilterInputs(); syncOmni(); go('daftar', { reset: true }); return;
+      }
+      if (v === 'daftar' && (S.f.jenis === 'Doa' || S.f.jenis === 'Nasehat')) { S.f.jenis = ''; S.page = 1; syncFilterInputs(); }
+      go(v, { reset: true });
+    },
     add: function () { openForm(null, false); S.stack = []; },
     open: function (el) { var id = el.getAttribute('data-id'); if (!id || el.disabled) return; go('detail', { detailId: id, push: S.view !== 'detail' && S.view !== 'form' }); },
     edit: function (el) { openForm(el.getAttribute('data-id'), true); },
@@ -657,7 +695,7 @@
     share: function (el) { doShare(el.getAttribute('data-id')); },
     pdf: function (el) { doPdf([el.getAttribute('data-id')], el); },
     back: function () { goBack(); },
-    cancelForm: function () { lsDel(DRAFT_KEY); S.stack = []; go(S.editId ? 'detail' : 'daftar', { detailId: S.editId || S.detailId }); },
+    cancelForm: function () { clearTimeout(draftTimer); lsDel(DRAFT_KEY); stopMic(); S.stack = []; go(S.editId ? 'detail' : 'daftar', { detailId: S.editId || S.detailId }); },
     theme: function () { var dark = document.documentElement.getAttribute('data-theme') !== 'dark'; applyTheme(dark); saveSetting('modeGelap', dark ? '1' : '0'); },
     today: function () { S.todayOffset++; renderDashboard(); },
     favAll: function () { S.f.fav = true; S.page = 1; syncFilterInputs(); go('daftar', { reset: true }); },
@@ -728,6 +766,48 @@
     });
   }
 
+
+
+  /* ==========================================================
+   *  REKAM SUARA -> TEKS (Web Speech API; Chrome/Android)
+   * ========================================================== */
+  var rec = null, recBtn = null, recTa = null, recBase = '', recActive = false;
+  function setMicUI(btn) {
+    $$('.mic-btn').forEach(function (b) {
+      var on = b === btn; b.classList.toggle('rec', on);
+      b.querySelector('i').className = 'bi ' + (on ? 'bi-stop-circle' : 'bi-mic');
+      var sp = b.querySelector('span'); if (sp) sp.textContent = on ? 'Berhenti' : (b.getAttribute('data-mic') === 'fArab' ? 'Suara' : 'Rekam suara');
+    });
+  }
+  function stopMic() {
+    recActive = false;
+    if (rec) { try { rec.stop(); } catch (e) { /* abaikan */ } }
+    setMicUI(null);
+  }
+  function toggleMic(btn) {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { toast('warn', 'Browser ini belum mendukung rekam suara. Gunakan ikon mikrofon pada keyboard HP.'); return; }
+    if (recActive && recBtn === btn) { stopMic(); return; }
+    if (recActive) stopMic();
+    recBtn = btn; recTa = $('#' + btn.getAttribute('data-mic'));
+    recBase = recTa.value ? recTa.value.replace(/\s+$/, '') + ' ' : '';
+    rec = new SR(); rec.lang = btn.getAttribute('data-lang') || 'id-ID'; rec.continuous = true; rec.interimResults = true;
+    rec.onresult = function (e) {
+      var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+      recTa.value = recBase + t.replace(/^\s+/, '');
+      recTa.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    rec.onerror = function (e) {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { recActive = false; toast('error', 'Izin mikrofon ditolak. Aktifkan izin mikrofon untuk situs ini di pengaturan browser.'); }
+      else if (e.error === 'network') { recActive = false; toast('error', 'Rekam suara butuh koneksi internet.'); }
+      else if (e.error === 'language-not-supported') { recActive = false; toast('error', 'Bahasa suara tidak didukung di perangkat ini.'); }
+    };
+    rec.onend = function () {
+      if (recActive) { recBase = recTa.value.replace(/\s+$/, '') + ' '; try { rec.start(); } catch (e) { recActive = false; setMicUI(null); } }
+      else setMicUI(null);
+    };
+    try { recActive = true; rec.start(); setMicUI(btn); toast('info', 'Silakan berbicara…'); } catch (e) { recActive = false; setMicUI(null); }
+  }
 
   /* ==========================================================
    *  AUTH (kata sandi pemilik) & PWA
@@ -803,6 +883,7 @@
       $('#pwToggle i').className = 'bi ' + (show ? 'bi-eye-slash' : 'bi-eye');
     });
     $('#pwForm').addEventListener('submit', changePw);
+    document.addEventListener('click', function (e) { var m = e.target.closest('.mic-btn'); if (m) { e.preventDefault(); toggleMic(m); } });
   }
 
   function ingest(b) {

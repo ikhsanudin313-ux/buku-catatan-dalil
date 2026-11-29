@@ -301,3 +301,11 @@ details.srv summary{cursor:pointer;font-weight:600;color:var(--muted);font-size:
 /* Nomor urut pada kartu daftar */
 .no-badge{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;padding:0 8px;border-radius:10px;background:var(--primary-soft,#e0f2f1);color:var(--primary);font-weight:700;font-size:14px;flex:none}
 .dalil-card .dc-src{font-size:1.05rem;font-weight:700}
+
+/* Jenis catatan (4 pilihan) & tombol suara */
+.seg4{display:flex;width:100%}
+.seg4 button{flex:1;justify-content:center;padding:8px 6px;font-size:14px;min-width:0}
+.mic-btn{border:1px solid var(--border);background:var(--surface-2);color:var(--primary);border-radius:999px;padding:5px 12px;font-weight:600;font-size:13px;display:inline-flex;gap:6px;align-items:center;flex:none}
+.mic-btn.rec{background:#fee2e2;color:#b91c1c;border-color:#fca5a5;animation:micpulse 1.2s infinite}
+@keyframes micpulse{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.35)}50%{box-shadow:0 0 0 7px rgba(220,38,38,0)}}
+.dc-actions .link-danger{color:var(--danger,#b91c1c)}

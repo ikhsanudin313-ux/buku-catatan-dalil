@@ -63,7 +63,9 @@
     <nav class="nav">
       <button class="nav-item" data-act="nav" data-view="dashboard"><i class="bi bi-grid"></i> Dashboard</button>
       <button class="nav-item" data-act="nav" data-view="daftar"><i class="bi bi-book"></i> Daftar Dalil</button>
-      <button class="nav-item" data-act="add"><i class="bi bi-plus-circle"></i> Tambah Dalil</button>
+      <button class="nav-item" data-act="nav" data-view="doa"><i class="bi bi-hearts"></i> Do'a Pilihan</button>
+      <button class="nav-item" data-act="nav" data-view="nasehat"><i class="bi bi-chat-quote"></i> Nasehat</button>
+      <button class="nav-item" data-act="add"><i class="bi bi-plus-circle"></i> Tambah Catatan</button>
       <button class="nav-item" data-act="nav" data-view="kategori"><i class="bi bi-folder"></i> Kelola Kategori</button>
       <button class="nav-item" data-act="nav" data-view="pengaturan"><i class="bi bi-gear"></i> Pengaturan &amp; Cadangan</button>
     </nav>
@@ -86,6 +88,7 @@
       <div class="top-actions">
         <span class="chip-sync" id="syncChip" role="status"><i class="bi bi-cloud-check"></i><span>Tersinkron</span></span>
         <button class="icon-btn hide-d" data-act="goSearch" aria-label="Cari" id="btnSearchM"><i class="bi bi-search"></i></button>
+        <button class="icon-btn hide-d" data-act="nav" data-view="pengaturan" aria-label="Pengaturan"><i class="bi bi-gear"></i></button>
         <button class="icon-btn" data-act="theme" aria-label="Ganti mode gelap"><i class="bi bi-moon" id="themeIco"></i></button>
       </div>
     </header>
@@ -113,7 +116,7 @@
       <!-- ===== DAFTAR ===== -->
       <section class="view" id="v-daftar">
         <div class="page-head">
-          <div><div class="eyebrow">Koleksi harian penuntut ilmu</div><h1 class="h-xl">Daftar Dalil</h1></div>
+          <div><div class="eyebrow">Koleksi harian penuntut ilmu</div><h1 class="h-xl" id="listTitle">Daftar Dalil</h1></div>
           <div class="spacer"></div>
           <button class="btn btn-ghost hide-m" data-act="csv"><i class="bi bi-download"></i> Ekspor CSV</button>
           <button class="btn btn-primary hide-m" data-act="add"><i class="bi bi-plus-lg"></i> Tambah Dalil</button>
@@ -123,7 +126,7 @@
           <button class="icon-btn" id="fQClear" data-act="clearQ" aria-label="Hapus pencarian" hidden><i class="bi bi-x-lg"></i></button>
         </div>
         <div class="filters">
-          <select class="sel" id="fJenis" aria-label="Jenis"><option value="">Jenis: Semua</option><option value="Al-Qur'an">Al-Qur'an</option><option value="Hadis">Hadis</option></select>
+          <select class="sel" id="fJenis" aria-label="Jenis"><option value="">Jenis: Qur'an &amp; Hadis</option><option value="Al-Qur'an">Al-Qur'an</option><option value="Hadis">Hadis</option><option value="Doa">Do'a</option><option value="Nasehat">Nasehat</option></select>
           <select class="sel" id="fKat" aria-label="Kategori"></select>
           <select class="sel" id="fTag" aria-label="Tag"></select>
           <select class="sel" id="fDerajat" aria-label="Derajat hadis"><option value="">Derajat: Semua</option><option>Sahih</option><option>Hasan</option><option>Dhaif</option><option>Lainnya</option></select>
@@ -154,26 +157,27 @@
 
             <div class="card sec">
               <div class="sec-title"><span class="sec-no">1</span><h2 class="h-md">Informasi Sumber</h2></div>
-              <div class="field"><span class="label">Jenis Sumber <span class="req">*</span></span>
-                <div class="seg" role="group" aria-label="Jenis sumber"><button type="button" data-jenis="Al-Qur'an"><i class="bi bi-book"></i> Al-Qur'an</button><button type="button" data-jenis="Hadis"><i class="bi bi-journal-text"></i> Hadis</button></div>
+              <div class="field"><span class="label">Jenis Catatan <span class="req">*</span></span>
+                <div class="seg seg4" role="group" aria-label="Jenis catatan"><button type="button" data-jenis="Al-Qur'an"><i class="bi bi-book"></i> Qur'an</button><button type="button" data-jenis="Hadis"><i class="bi bi-journal-text"></i> Hadis</button><button type="button" data-jenis="Doa"><i class="bi bi-hearts"></i> Do'a</button><button type="button" data-jenis="Nasehat"><i class="bi bi-chat-quote"></i> Nasehat</button></div>
               </div>
-              <div class="field"><label for="fJudul">Judul</label><input class="inp" id="fJudul" maxlength="150" placeholder="Contoh: Doa Nabi Yunus / Keutamaan Sabar"><div class="help">Opsional. Jika kosong, daftar memakai Sumber sebagai judul.</div></div>
-              <div class="field" data-f="Sumber"><label for="fSumber">Sumber <span class="req">*</span></label><input class="inp" id="fSumber" maxlength="200" placeholder="QS. Al-Baqarah: 153  /  HR. Bukhari no. 1"><div class="help">Tuliskan nama surah dan nomor ayat, atau nama kitab hadis beserta nomornya.</div><div class="err-msg"></div></div>
+              </div>
+              <div class="field" data-f="Judul"><label for="fJudul">Judul <span class="req" id="reqJudul" hidden>*</span></label><input class="inp" id="fJudul" maxlength="150" placeholder="Contoh: Do'a Nabi Yunus / Keutamaan Sabar"><div class="help" id="helpJudul">Opsional. Jika kosong, daftar memakai Sumber sebagai judul.</div><div class="err-msg"></div></div>
+              <div class="field" data-f="Sumber"><label for="fSumber"><span id="lblSumber">Sumber</span> <span class="req" id="reqSumber">*</span></label><input class="inp" id="fSumber" maxlength="200" placeholder="QS. Al-Baqarah: 153  /  HR. Bukhari no. 1"><div class="help" id="helpSumber">Tuliskan nama surah dan nomor ayat, atau nama kitab hadis beserta nomornya.</div><div class="err-msg"></div></div>
               <div class="grid-2" id="hadisFields" hidden>
-                <div class="field" data-f="Perawi"><label for="fPerawi">Perawi / Sanad <span class="req">*</span></label><input class="inp" id="fPerawi" maxlength="200" placeholder="Contoh: Umar bin Khattab RA"><div class="err-msg"></div></div>
+                <div class="field" data-f="Perawi"><label for="fPerawi">Perawi / Sanad <span class="muted cap">(boleh dikosongkan)</span></label><input class="inp" id="fPerawi" maxlength="200" placeholder="Contoh: Umar bin Khattab RA"><div class="err-msg"></div></div>
                 <div class="field" data-f="DerajatHadis"><label for="fDerajat2">Derajat Hadis</label><select class="sel" id="fDerajat2"><option value="">Belum ditentukan</option><option>Sahih</option><option>Hasan</option><option>Dhaif</option><option>Lainnya</option></select></div>
               </div>
             </div>
 
-            <div class="card sec">
-              <div class="sec-title"><span class="sec-no">2</span><h2 class="h-md">Teks Arab <span class="req">*</span></h2><span class="spacer"></span><span class="cap muted">Otomatis rata kanan (RTL)</span></div>
+            <div class="card sec" id="secArab">
+              <div class="sec-title"><span class="sec-no">2</span><h2 class="h-md">Teks Arab <span class="req" id="reqArab">*</span></h2><span class="spacer"></span><button type="button" class="mic-btn" data-mic="fArab" data-lang="ar-SA" aria-label="Rekam suara Arab"><i class="bi bi-mic"></i><span>Suara</span></button></div>
               <div class="field" data-f="TeksArab"><textarea class="ta arab" id="fArab" dir="rtl" lang="ar" aria-label="Teks Arab" placeholder="اكتب النص هنا"></textarea><div class="err-msg"></div></div>
             </div>
 
             <div class="card sec">
               <div class="sec-title"><span class="sec-no">3</span><h2 class="h-md">Terjemahan &amp; Catatan Pribadi</h2></div>
-              <div class="field" data-f="Terjemahan"><label for="fTerj">Terjemahan <span class="req">*</span></label><textarea class="ta" id="fTerj"></textarea><div class="err-msg"></div></div>
-              <div class="field"><label for="fRingkas">Ringkasan / Catatan Pribadi (Tadabbur)</label><textarea class="ta" id="fRingkas"></textarea></div>
+              <div class="field" data-f="Terjemahan"><div class="row"><label for="fTerj"><span id="lblTerj">Terjemahan</span> <span class="req" id="reqTerj">*</span></label><span class="spacer"></span><button type="button" class="mic-btn" data-mic="fTerj" data-lang="id-ID" aria-label="Rekam suara"><i class="bi bi-mic"></i><span>Rekam suara</span></button></div><textarea class="ta" id="fTerj" rows="5"></textarea><div class="err-msg"></div></div>
+              <div class="field"><div class="row"><label for="fRingkas">Ringkasan / Catatan Pribadi</label><span class="spacer"></span><button type="button" class="mic-btn" data-mic="fRingkas" data-lang="id-ID" aria-label="Rekam suara catatan"><i class="bi bi-mic"></i><span>Rekam suara</span></button></div><textarea class="ta" id="fRingkas"></textarea></div>
             </div>
 
             <div class="card sec">
@@ -207,6 +211,7 @@
         <div class="narrow stack">
           <div class="page-head" style="margin:0"><div><div class="eyebrow">Preferensi</div><h1 class="h-xl">Pengaturan &amp; Cadangan</h1></div></div>
 
+          <div class="card"><button class="btn btn-ghost" data-act="nav" data-view="kategori" style="width:100%;justify-content:center"><i class="bi bi-folder"></i> Kelola Kategori</button></div>
           <div class="card stack hide-standalone" id="installCard">
             <h2 class="h-md"><i class="bi bi-phone"></i> Pasang di HP</h2>
             <div class="muted">Pasang sebagai aplikasi agar terbuka layar penuh dari layar utama dan tetap bisa dibaca saat offline.</div>
@@ -262,8 +267,8 @@
     <button class="bn-item" data-act="nav" data-view="dashboard"><i class="bi bi-grid"></i>Beranda</button>
     <button class="bn-item" data-act="nav" data-view="daftar"><i class="bi bi-book"></i>Dalil</button>
     <button class="bn-item bn-add" data-act="add" aria-label="Tambah dalil"><span><i class="bi bi-plus-lg"></i></span></button>
-    <button class="bn-item" data-act="nav" data-view="kategori"><i class="bi bi-folder"></i>Kategori</button>
-    <button class="bn-item" data-act="nav" data-view="pengaturan"><i class="bi bi-gear"></i>Atur</button>
+    <button class="bn-item" data-act="nav" data-view="doa"><i class="bi bi-hearts"></i>Do'a</button>
+    <button class="bn-item" data-act="nav" data-view="nasehat"><i class="bi bi-chat-quote"></i>Nasehat</button>
   </nav>
   </div><!-- /#app -->
 
