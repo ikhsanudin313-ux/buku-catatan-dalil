@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="light">
+<html lang="id" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Buku Catatan Dalil</title>
   <meta name="description" content="Buku catatan pribadi dalil Al-Qur'an dan Hadis">
-  <meta name="theme-color" content="#0f766e">
+  <meta name="theme-color" content="#101218">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;500;600;700&family=Scheherazade+New:wght@400;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <script>try{var _t=localStorage.getItem('dalil_theme');if(_t)document.documentElement.setAttribute('data-theme',_t);}catch(e){}</script>
+  <script>try{var _t=localStorage.getItem('dalil_theme');document.documentElement.setAttribute('data-theme',_t||'dark');}catch(e){}</script>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -63,9 +63,11 @@
     <nav class="nav">
       <button class="nav-item" data-act="nav" data-view="dashboard"><i class="bi bi-grid"></i> Dashboard</button>
       <button class="nav-item" data-act="nav" data-view="daftar"><i class="bi bi-book"></i> Daftar Dalil</button>
+      <button class="nav-item" data-act="nav" data-view="favorit"><i class="bi bi-heart"></i> Favorit</button>
       <button class="nav-item" data-act="nav" data-view="doa"><i class="bi bi-hearts"></i> Do'a Pilihan</button>
       <button class="nav-item" data-act="nav" data-view="nasehat"><i class="bi bi-chat-quote"></i> Nasehat</button>
       <button class="nav-item" data-act="add"><i class="bi bi-plus-circle"></i> Tambah Catatan</button>
+      <button class="nav-item" data-act="dzikir0"><i class="bi bi-hand-index-thumb"></i> Dzikir</button>
       <button class="nav-item" data-act="nav" data-view="kategori"><i class="bi bi-folder"></i> Kelola Kategori</button>
       <button class="nav-item" data-act="nav" data-view="pengaturan"><i class="bi bi-gear"></i> Pengaturan &amp; Cadangan</button>
     </nav>
@@ -100,6 +102,7 @@
         <div class="page-head">
           <div><div class="eyebrow">Kompilasi pribadi</div><h1 class="h-xl">Dashboard Ringkasan</h1></div>
           <div class="spacer"></div>
+          <button class="btn btn-ghost" data-act="dzikir0"><i class="bi bi-hand-index-thumb"></i> Dzikir</button>
           <button class="btn btn-primary hide-m" data-act="add"><i class="bi bi-plus-lg"></i> Tambah Dalil</button>
         </div>
         <div class="stack">
@@ -121,6 +124,12 @@
           <button class="btn btn-ghost hide-m" data-act="csv"><i class="bi bi-download"></i> Ekspor CSV</button>
           <button class="btn btn-primary hide-m" data-act="add"><i class="bi bi-plus-lg"></i> <span id="lblAddList">Tambah Dalil</span></button>
         </div>
+        <div class="subtabs" id="subTabs" hidden><button data-act="subtab" data-t="list" class="on">Do'a</button><button data-act="subtab" data-t="pil">Pilihan</button></div>
+        <div id="pilPanel" hidden>
+          <div class="row" style="margin:4px 0 12px"><span class="muted cap" style="flex:1">Rangkai beberapa do'a atau catatan menjadi satu bacaan berurutan.</span><button class="btn btn-primary btn-sm" data-act="pilNew"><i class="bi bi-plus-lg"></i> Buat Pilihan</button></div>
+          <div id="pilList" class="dgroup"></div>
+        </div>
+        <div id="listPanel">
         <div class="omnibar"><i class="bi bi-search muted"></i>
           <input id="fQ" type="search" placeholder="Cari teks Arab, arti, ringkasan, atau sumber..." autocomplete="off" aria-label="Cari dalil">
           <button class="icon-btn" id="fQClear" data-act="clearQ" aria-label="Hapus pencarian" hidden><i class="bi bi-x-lg"></i></button>
@@ -138,10 +147,28 @@
         <div class="cap muted" id="resInfo" style="margin:12px 0" role="status"></div>
         <div class="stack" id="listCards"></div>
         <div class="pager" id="pager"></div>
+        </div>
       </section>
 
       <!-- ===== DETAIL ===== -->
       <section class="view" id="v-detail"><div class="narrow" id="detailBody"></div></section>
+
+      <!-- ===== DZIKIR ===== -->
+      <section class="view" id="v-dzikir">
+        <div class="dz">
+          <div class="dz-bar"><button class="icon-btn" data-act="back" aria-label="Kembali"><i class="bi bi-arrow-left"></i></button><h2 class="h-md">Dzikir</h2></div>
+          <div class="dz-tools">
+            <button class="btn btn-ghost btn-sm" data-act="dzTarget"><i class="bi bi-flag"></i> Target: <span id="dzTargetLbl">100</span>x</button>
+            <span class="spacer"></span>
+            <button class="icon-btn" id="dzSnd" data-act="dzSnd" aria-label="Suara"><i class="bi bi-volume-mute"></i></button>
+            <button class="icon-btn" id="dzVib" data-act="dzVib" aria-label="Getar"><i class="bi bi-phone-vibrate"></i></button>
+            <button class="icon-btn" data-act="dzReset" aria-label="Ulangi dari nol"><i class="bi bi-arrow-counterclockwise"></i></button>
+          </div>
+          <button class="dz-circle" id="dzTap" aria-label="Tambah hitungan"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="46"/><circle class="prg" id="dzRing" cx="50" cy="50" r="46"/></svg><span class="dz-num" id="dzNum">0</span><span class="dz-pct" id="dzPct">0%</span></button>
+          <div class="dz-foot"><span>Menghitung: <b id="dzCnt">0</b> / <b id="dzTgt">100</b></span><span>Putaran: <b id="dzRound">0</b></span></div>
+          <div class="cap muted" style="text-align:center;margin-top:10px">Ketuk lingkaran untuk menghitung</div>
+        </div>
+      </section>
 
       <!-- ===== FORM ===== -->
       <section class="view" id="v-form">
@@ -177,7 +204,16 @@
             <div class="card sec">
               <div class="sec-title"><span class="sec-no">3</span><h2 class="h-md">Terjemahan &amp; Catatan Pribadi</h2></div>
               <div class="field" data-f="Terjemahan"><div class="row"><label for="fTerj"><span id="lblTerj">Terjemahan</span> <span class="req" id="reqTerj">*</span></label><span class="spacer"></span><button type="button" class="mic-btn" data-mic="fTerj" data-lang="id-ID" aria-label="Rekam suara"><i class="bi bi-mic"></i><span>Rekam suara</span></button></div><textarea class="ta" id="fTerj" rows="5"></textarea><div class="err-msg"></div></div>
+              <div class="field"><label for="fRiwayat">Riwayat singkat <span class="muted cap">(opsional)</span></label><input class="inp" id="fRiwayat" maxlength="200" placeholder="Contoh: HR. Tirmidzi  /  رواه الترمذي"></div>
+              <div class="field"><label for="fKeut">Keutamaan <span class="muted cap">(opsional)</span></label><textarea class="ta" id="fKeut" rows="3"></textarea></div>
               <div class="field"><div class="row"><label for="fRingkas">Ringkasan / Catatan Pribadi</label><span class="spacer"></span><button type="button" class="mic-btn" data-mic="fRingkas" data-lang="id-ID" aria-label="Rekam suara catatan"><i class="bi bi-mic"></i><span>Rekam suara</span></button></div><textarea class="ta" id="fRingkas"></textarea></div>
+            </div>
+
+            <div class="card sec" id="secVers">
+              <div class="sec-title"><span class="sec-no"><i class="bi bi-plus-lg"></i></span><h2 class="h-md">Bacaan / Versi Lain</h2></div>
+              <div class="help" style="margin-bottom:10px">Untuk do'a yang punya beberapa bacaan. Bacaan di atas menjadi No. 1.</div>
+              <div id="verList" class="stack"></div>
+              <button type="button" class="btn btn-ghost" data-act="verAdd" style="margin-top:8px"><i class="bi bi-plus-lg"></i> Tambah versi</button>
             </div>
 
             <div class="card sec">
@@ -225,6 +261,8 @@
           <div class="card stack">
             <h2 class="h-md"><i class="bi bi-palette"></i> Tampilan</h2>
             <div class="field"><label for="setArab">Ukuran huruf Arab: <span id="setArabVal">30</span> px</label><input type="range" id="setArab" min="22" max="44" step="1"></div>
+            <div class="field"><span class="label">Tampilan daftar</span><div class="seg" role="group"><button type="button" id="setGrpList" data-act="setGrp" data-v="0">Daftar</button><button type="button" id="setGrpKat" data-act="setGrp" data-v="1">Per kategori</button></div></div>
+            <div class="row"><div><b>Pratinjau teks Arab</b><div class="help">Tampilkan satu baris Arab di bawah judul.</div></div><span class="spacer"></span><label class="switch"><input type="checkbox" id="setPrev" aria-label="Pratinjau Arab"><i></i></label></div>
             <div class="arab-block" dir="rtl" lang="ar" id="setPreview">إِنَّ مَعَ الْعُسْرِ يُسْرًا</div>
             <div class="row"><div><b>Mode gelap</b><div class="help">Nyaman dibaca pada malam hari.</div></div><span class="spacer"></span><label class="switch"><input type="checkbox" id="setDark" aria-label="Mode gelap"><i></i></label></div>
           </div>
@@ -264,11 +302,11 @@
   <button class="fab" data-act="add" aria-label="Tambah dalil" id="fabAdd"><i class="bi bi-plus-lg"></i></button>
 
   <nav class="bottom-nav" aria-label="Navigasi bawah">
-    <button class="bn-item" data-act="nav" data-view="dashboard"><i class="bi bi-grid"></i>Beranda</button>
+    <button class="bn-item" data-act="nav" data-view="dashboard"><i class="bi bi-house"></i>Beranda</button>
     <button class="bn-item" data-act="nav" data-view="daftar"><i class="bi bi-book"></i>Dalil</button>
-    <button class="bn-item bn-add" data-act="add" aria-label="Tambah dalil"><span><i class="bi bi-plus-lg"></i></span></button>
     <button class="bn-item" data-act="nav" data-view="doa"><i class="bi bi-hearts"></i>Do'a</button>
     <button class="bn-item" data-act="nav" data-view="nasehat"><i class="bi bi-chat-quote"></i>Nasehat</button>
+    <button class="bn-item" data-act="nav" data-view="favorit"><i class="bi bi-heart"></i>Favorit</button>
   </nav>
   </div><!-- /#app -->
 

@@ -33,14 +33,15 @@
       .replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
   }
 
-  var VIEW_TITLE = { dashboard: 'Dashboard', daftar: 'Daftar Dalil', detail: 'Detail Dalil', form: 'Dalil', kategori: 'Kategori', pengaturan: 'Pengaturan & Cadangan' };
-  var PAGE_SIZE = 10;
+  var VIEW_TITLE = { dashboard: 'Dashboard', daftar: 'Daftar Dalil', detail: 'Detail Dalil', form: 'Dalil', kategori: 'Kategori', pengaturan: 'Pengaturan & Cadangan', dzikir: 'Dzikir' };
+  var PAGE_SIZE = 40;
   var DRAFT_KEY = 'dalil_draft_v1';
 
   var S = {
     dalil: [], kategori: [], settings: { ukuranArab: '30', modeGelap: '0', terakhirBackup: '' }, me: {}, urls: {},
     view: 'dashboard', stack: [], detailId: null, editId: null, page: 1,
     f: { q: '', jenis: '', kat: '', tag: '', derajat: '', rentang: '', urut: 'baru', fav: false },
+    pilihan: [], sub: 'list', pilId: null, vers: [], pe: null,
     tags: [], jenis: "Al-Qur'an", katEdit: null, todayOffset: 0, pending: 0, failed: 0, lastFetch: Date.now()
   };
 
@@ -49,19 +50,20 @@
     r.Favorit = r.Favorit === true || r.Favorit === '1' || r.Favorit === 'TRUE' || r.Favorit === 1;
     r._tags = String(r.Tag || '').split(',').map(function (t) { return t.trim().replace(/^#/, ''); }).filter(Boolean);
     r._ts = Date.parse(r.TanggalCatat) || 0;
-    r._q = norm([r.Judul, r.Sumber, r.Perawi, r.TeksArab, r.Terjemahan, r.Ringkasan, r.Kategori, r.Tag, r.Jenis, r.DerajatHadis].join(' '));
+    r._vers = parseVers(r);
+    r._q = norm([r.Judul, r.Sumber, r.Perawi, r.TeksArab, r.Terjemahan, r.Ringkasan, r.Kategori, r.Tag, r.Jenis, r.DerajatHadis, r._vers.map(function (v) { return v.Arab + ' ' + v.Arti + ' ' + v.Riwayat; }).join(' ')].join(' '));
     return r;
   }
   function payload(r) {
     return { ID: r.ID, Jenis: r.Jenis, Judul: r.Judul || '', Sumber: r.Sumber, Perawi: r.Perawi || '', TeksArab: r.TeksArab, Terjemahan: r.Terjemahan,
       Ringkasan: r.Ringkasan || '', Kategori: r.Kategori || '', Tag: (r._tags || []).join(','), DerajatHadis: r.DerajatHadis || '',
-      Favorit: !!r.Favorit, TanggalCatat: r.TanggalCatat };
+      Favorit: !!r.Favorit, TanggalCatat: r.TanggalCatat, Versi: r.Versi || '' };
   }
   function ttl(r) { return r.Judul || r.Sumber || '(tanpa judul)'; }
   function isDalil(r) { return r.Jenis === "Al-Qur'an" || r.Jenis === 'Hadis'; }
   function nounOf(j) { return j === 'Doa' ? "Do'a" : (j === 'Nasehat' ? 'Nasehat' : 'Dalil'); }
   function lblIsi(r) { return r.Jenis === 'Doa' ? 'Arti' : (r.Jenis === 'Nasehat' ? 'Isi Nasehat' : 'Terjemahan'); }
-  function listTitle() { return S.f.jenis === 'Doa' ? "Do'a Pilihan" : (S.f.jenis === 'Nasehat' ? 'Nasehat' : 'Daftar Dalil'); }
+  function listTitle() { if (S.f.fav && !S.f.jenis) return 'Favorit'; return S.f.jenis === 'Doa' ? "Do'a Pilihan" : (S.f.jenis === 'Nasehat' ? 'Nasehat' : 'Daftar Dalil'); }
   function byId(id) { for (var i = 0; i < S.dalil.length; i++) if (S.dalil[i].ID === id) return S.dalil[i]; return null; }
   function sortedDalil() { return sortedAll().filter(isDalil); }
   function sortedAll() { return S.dalil.slice().sort(function (a, b) { return b._ts - a._ts; }); }
@@ -143,7 +145,7 @@
   function saveCache() {
     clearTimeout(cacheTimer);
     cacheTimer = setTimeout(function () {
-      lsSet(CACHE_KEY, JSON.stringify({ dalil: S.dalil.map(stripPrivate), kategori: S.kategori, settings: S.settings, me: S.me, folderUrl: S.urls.folder, sheetUrl: S.urls.sheet }));
+      lsSet(CACHE_KEY, JSON.stringify({ dalil: S.dalil.map(stripPrivate), kategori: S.kategori, pilihan: S.pilihan, settings: S.settings, me: S.me, folderUrl: S.urls.folder, sheetUrl: S.urls.sheet }));
     }, 400);
   }
 
@@ -160,7 +162,7 @@
     $('#modalBox').innerHTML = html; $('#modalBg').classList.add('open');
     var b = $('#modalBox button'); if (b) b.focus();
   }
-  function closeModal() { $('#modalBg').classList.remove('open'); }
+  function closeModal() { $('#modalBg').classList.remove('open'); var b = $('#modalBox'); b.oninput = null; b.style.maxHeight = ''; b.style.overflowY = ''; }
   function confirmBox(title, msg, okLabel, danger) {
     return new Promise(function (resolve) {
       modal('<h3 class="h-md">' + esc(title) + '</h3><p class="muted" style="margin:6px 0 16px">' + esc(msg) + '</p>' +
@@ -199,12 +201,13 @@
   function go(view, opt) {
     opt = opt || {};
     if (opt.reset) S.stack = [];
-    if (opt.push) S.stack.push({ view: S.view, detailId: S.detailId, editId: S.editId });
+    if (opt.push) S.stack.push({ view: S.view, detailId: S.detailId, editId: S.editId, pilId: S.pilId });
     S.view = view;
     if (opt.detailId !== undefined) S.detailId = opt.detailId;
     $$('.view').forEach(function (v) { v.classList.toggle('active', v.id === 'v-' + view); });
     var navView = view === 'detail' ? 'daftar' : (view === 'form' ? (S.editId ? 'daftar' : 'add') : view);
-    if (navView === 'daftar') {
+    if (view === 'daftar' && S.f.fav && !S.f.jenis) navView = 'favorit';
+    else if (navView === 'daftar') {
       var cj = S.f.jenis, rr = view === 'detail' ? byId(S.detailId) : (view === 'form' && S.editId ? byId(S.editId) : null);
       if (rr) cj = rr.Jenis;
       navView = cj === 'Doa' ? 'doa' : (cj === 'Nasehat' ? 'nasehat' : 'daftar');
@@ -219,13 +222,14 @@
     if (view === 'form') t = (S.editId ? 'Ubah ' : 'Tambah ') + nounOf(S.jenis);
     $('#crumbNow').textContent = t; $('#topTitle').textContent = t;
     $('#fabAdd').style.display = (view === 'dashboard' || view === 'daftar') ? '' : 'none';
+    document.body.classList.toggle('hide-top', view === 'detail' || view === 'dzikir');
     renderView(view);
     window.scrollTo(0, 0);
   }
   function goBack() {
     var p = S.stack.pop();
     if (!p) { go(S.view === 'form' && S.editId ? 'detail' : 'daftar'); return; }
-    S.editId = p.editId;
+    S.editId = p.editId; S.pilId = p.pilId || null;
     go(p.view, { detailId: p.detailId });
   }
   function renderView(v) {
@@ -234,6 +238,7 @@
     else if (v === 'detail') renderDetail();
     else if (v === 'kategori') renderKategori();
     else if (v === 'pengaturan') renderSettings();
+    else if (v === 'dzikir') renderDz();
   }
   function refreshAll() {
     fillKatFilter(); fillTagFilter(); renderView(S.view);
@@ -317,7 +322,7 @@
   function filtered() {
     var f = S.f, toks = norm(f.q).split(' ').filter(Boolean), now = Date.now();
     var out = S.dalil.filter(function (r) {
-      if (f.jenis) { if (r.Jenis !== f.jenis) return false; } else if (!toks.length && !isDalil(r)) return false;
+      if (f.jenis) { if (r.Jenis !== f.jenis) return false; } else if (!toks.length && !f.fav && !isDalil(r)) return false;
       if (f.kat && r.Kategori !== f.kat) return false;
       if (f.tag && r._tags.indexOf(f.tag) === -1) return false;
       if (f.derajat && r.DerajatHadis !== f.derajat) return false;
@@ -335,7 +340,12 @@
     return out;
   }
   function renderList() {
-    var f = S.f, res = filtered(), noun = nounOf(f.jenis).toLowerCase(), total = S.dalil.filter(function (r) { return f.jenis ? r.Jenis === f.jenis : isDalil(r); }).length;
+    var f = S.f;
+    var showSub = f.jenis === 'Doa', pilMode = showSub && S.sub === 'pil';
+    $('#subTabs').hidden = !showSub; $('#pilPanel').hidden = !pilMode; $('#listPanel').hidden = pilMode;
+    $$('#subTabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === (pilMode ? 'pil' : 'list')); });
+    if (pilMode) { renderPilList(); return; }
+    var res = filtered(), noun = nounOf(f.jenis).toLowerCase(), total = S.dalil.filter(function (r) { return f.jenis ? r.Jenis === f.jenis : isDalil(r); }).length;
     var pages = Math.max(1, Math.ceil(res.length / PAGE_SIZE));
     if (S.page > pages) S.page = pages;
     var slice = res.slice((S.page - 1) * PAGE_SIZE, S.page * PAGE_SIZE);
@@ -353,11 +363,24 @@
         (total ? '<button class="btn btn-ghost" data-act="resetF">Reset filter</button>' : '<button class="btn btn-primary" data-act="add"><i class="bi bi-plus-lg"></i> Tambah</button>') + '</div>';
       $('#pager').innerHTML = ''; return;
     }
-    $('#listCards').innerHTML = slice.map(function (r, i) { return card(r, f.q, (S.page - 1) * PAGE_SIZE + i + 1); }).join('');
+    $('#listCards').innerHTML = rowsHtml(slice, f.q, (S.page - 1) * PAGE_SIZE);
     var p = '<button class="pg" data-act="page" data-p="' + (S.page - 1) + '"' + (S.page <= 1 ? ' disabled' : '') + ' aria-label="Sebelumnya"><i class="bi bi-chevron-left"></i></button>';
     pageNums(S.page, pages).forEach(function (n) { p += n === '…' ? '<span class="muted">…</span>' : '<button class="pg' + (n === S.page ? ' on' : '') + '" data-act="page" data-p="' + n + '">' + n + '</button>'; });
     p += '<button class="pg" data-act="page" data-p="' + (S.page + 1) + '"' + (S.page >= pages ? ' disabled' : '') + ' aria-label="Berikutnya"><i class="bi bi-chevron-right"></i></button>';
     $('#pager').innerHTML = pages > 1 ? p : '';
+  }
+  function drow(r, no, q) {
+    var showPrev = lsGet('dalil_prev') !== '0', v = versOf(r)[0], sub = r.Judul && r.Sumber ? r.Sumber : '';
+    var prev = showPrev ? (v.Arab ? '<div class="dprev" dir="rtl" lang="ar">' + esc(v.Arab) + '</div>' : (v.Arti ? '<div class="dprev ltr">' + esc(v.Arti) + '</div>' : '')) : '';
+    return '<div class="drow" data-act="open" data-id="' + esc(r.ID) + '"><span class="no">' + no + '</span><div class="dbody"><div class="dtitle">' + hl(ttl(r), q) + '</div>' +
+      (sub ? '<div class="dsub">' + esc(sub) + '</div>' : '') + prev + '</div><div class="dside">' + (r.Favorit ? '<i class="bi bi-star-fill fav"></i>' : '') +
+      '<button class="icon-btn kebab" data-act="menu" data-id="' + esc(r.ID) + '" aria-label="Menu"><i class="bi bi-three-dots-vertical"></i></button></div></div>';
+  }
+  function rowsHtml(slice, q, off) {
+    if (lsGet('dalil_grp') !== '1') return '<div class="dgroup">' + slice.map(function (r, i) { return drow(r, off + i + 1, q); }).join('') + '</div>';
+    var order = [], map = {};
+    slice.forEach(function (r, i) { var k = r.Kategori || 'Tanpa kategori'; if (!map[k]) { map[k] = []; order.push(k); } map[k].push(drow(r, off + i + 1, q)); });
+    return order.map(function (k) { return '<div class="ghead">' + esc(k) + '</div><div class="dgroup">' + map[k].join('') + '</div>'; }).join('');
   }
   function pageNums(cur, total) {
     if (total <= 7) { var a = []; for (var i = 1; i <= total; i++) a.push(i); return a; }
@@ -390,29 +413,35 @@
    *  DETAIL
    * ========================================================== */
   function renderDetail() {
+    if (S.pilId) { renderPilDetail(); return; }
     var r = byId(S.detailId), box = $('#detailBody');
-    if (!r) { box.innerHTML = '<div class="card empty"><div class="ico"><i class="bi bi-journal-x"></i></div><h2 class="h-md">Dalil tidak ditemukan</h2><button class="btn btn-ghost" data-act="nav" data-view="daftar">Kembali ke daftar</button></div>'; return; }
-    var all = sortedAll(), i = all.findIndex(function (x) { return x.ID === r.ID; });
-    var prev = all[i + 1], next = all[i - 1];
-    var related = all.filter(function (x) { return x.ID !== r.ID && ((r.Kategori && x.Kategori === r.Kategori) || x._tags.some(function (t) { return r._tags.indexOf(t) !== -1; })); }).slice(0, 3);
+    if (!r) { box.innerHTML = '<div class="card empty"><div class="ico"><i class="bi bi-journal-x"></i></div><h2 class="h-md">Catatan tidak ditemukan</h2><button class="btn btn-ghost" data-act="nav" data-view="daftar">Kembali ke daftar</button></div>'; return; }
+    var all = sortedAll().filter(function (x) { return isDalil(x) === isDalil(r) && (isDalil(r) || x.Jenis === r.Jenis); });
+    var i = all.findIndex(function (x) { return x.ID === r.ID; });
+    var prev = all[i + 1], next = all[i - 1], vs = versOf(r);
+    var metaBits = [];
+    if (r.Judul && r.Sumber) metaBits.push('<span>' + esc(r.Sumber) + (r.Perawi ? ' • ' + esc(r.Perawi) : '') + '</span>');
+    else if (r.Perawi) metaBits.push('<span>' + esc(r.Perawi) + '</span>');
+    if (r.Kategori) metaBits.push('<span class="pill cat">' + esc(r.Kategori) + '</span>');
     box.innerHTML =
-      '<div class="card actionrow"><button class="link-btn" data-act="back"><i class="bi bi-arrow-left"></i> Kembali</button><span class="spacer"></span>' + starBtn(r) +
-      '<button class="icon-btn" data-act="copy" data-id="' + esc(r.ID) + '" aria-label="Salin"><i class="bi bi-clipboard"></i></button>' +
-      '<button class="icon-btn" data-act="share" data-id="' + esc(r.ID) + '" aria-label="Bagikan"><i class="bi bi-share"></i></button>' +
-      '<button class="icon-btn" data-act="pdf" data-id="' + esc(r.ID) + '" aria-label="Ekspor PDF"><i class="bi bi-filetype-pdf"></i></button>' +
-      '<button class="btn btn-soft btn-sm" data-act="edit" data-id="' + esc(r.ID) + '"><i class="bi bi-pencil"></i> Edit</button>' +
-      '<button class="btn btn-ghost link-danger" data-act="del" data-id="' + esc(r.ID) + '"><i class="bi bi-trash"></i> Hapus</button></div>' +
-      '<div class="row" style="margin:16px 0 6px">' + jenisBadge(r) + derajatBadge(r) + '</div>' +
-      '<h1 class="h-xl" style="margin-bottom:4px">' + esc(ttl(r)) + '</h1>' + (r.Judul && r.Sumber ? '<div class="muted" style="margin-bottom:6px">' + esc(r.Sumber) + '</div>' : '') +
-      '<div class="cap muted row" style="gap:14px">' + (r.Perawi ? '<span><i class="bi bi-person"></i> ' + esc(r.Perawi) + '</span>' : '') + '<span><i class="bi bi-clock"></i> Dicatat ' + esc(fmtDate(r._ts)) + '</span></div>' +
-      (r.TeksArab ? '<div class="arab-block big" dir="rtl" lang="ar" style="margin:16px 0">' + esc(r.TeksArab) + '</div>' : '<div style="height:12px"></div>') +
-      '<div class="reader">' + (r.Terjemahan ? '<h3>' + (r.Jenis === 'Nasehat' ? 'Isi Nasehat' : (r.Jenis === 'Doa' ? 'Arti Do\'a' : 'Terjemahan Bahasa Indonesia')) + '</h3><div class="card"><p style="' + (isDalil(r) ? 'font-style:italic' : 'white-space:pre-wrap') + '">' + esc(r.Terjemahan) + '</p></div>' : '') +
-      (r.Ringkasan ? '<h3>Catatan Perenungan <span class="badge b-neutral" style="margin-left:auto">Catatan Pribadi</span></h3><div class="card" style="border-left:4px solid var(--primary)"><div class="body">' + esc(r.Ringkasan) + '</div></div>' : '') + '</div>' +
-      '<div class="card row" style="margin-top:16px">' + (r.Kategori ? '<span class="cap muted"><i class="bi bi-folder2"></i> Kategori:</span><span class="pill cat">' + esc(r.Kategori) + '</span>' : '') +
-      r._tags.map(function (t) { return '<span class="pill tag">#' + esc(t) + '</span>'; }).join('') + '</div>' +
-      (related.length ? '<div class="card" style="margin-top:16px"><h2 class="h-md" style="margin-bottom:4px"><i class="bi bi-diagram-2"></i> Dalil terkait</h2>' + related.map(miniRow).join('') + '</div>' : '') +
-      '<div class="pager-nav" style="margin-top:16px"><button class="pn" data-act="open" data-id="' + (prev ? esc(prev.ID) : '') + '"' + (prev ? '' : ' disabled') + '><small><i class="bi bi-arrow-left"></i> Dalil Sebelumnya</small><b>' + (prev ? esc(ttl(prev)) : '—') + '</b></button>' +
-      '<button class="pn next" data-act="open" data-id="' + (next ? esc(next.ID) : '') + '"' + (next ? '' : ' disabled') + '><small>Dalil Selanjutnya <i class="bi bi-arrow-right"></i></small><b>' + (next ? esc(ttl(next)) : '—') + '</b></button></div>';
+      '<div class="dbar"><button class="icon-btn" data-act="back" aria-label="Kembali"><i class="bi bi-arrow-left"></i></button><span class="dpos">' + (i + 1) + ' / ' + all.length + '</span><span class="spacer"></span>' + starBtn(r) +
+      '<button class="icon-btn" data-act="menu" data-id="' + esc(r.ID) + '" aria-label="Menu"><i class="bi bi-three-dots-vertical"></i></button></div>' +
+      '<div class="row" style="justify-content:center;margin-top:6px">' + jenisBadge(r) + derajatBadge(r) + '</div>' +
+      '<h1 class="dtitle-big">' + esc(ttl(r)) + '</h1>' +
+      (metaBits.length ? '<div class="dmeta">' + metaBits.join('') + '</div>' : '') +
+      vs.map(function (v, n) {
+        return '<section class="dver"><div class="dver-head"><span class="chip-n">No. ' + (n + 1) + '</span></div>' +
+          (v.Arab ? '<div class="arab" dir="rtl" lang="ar">' + esc(v.Arab) + '</div>' : '') +
+          (v.Riwayat ? '<div class="riw" dir="auto">' + esc(v.Riwayat) + '</div>' : '') +
+          (v.Arti ? '<div class="arti"' + (isDalil(r) ? ' style="font-style:italic"' : '') + '>' + esc(v.Arti) + '</div>' : '') +
+          (v.Keutamaan ? '<div class="keut"><b>Keutamaan:</b> ' + esc(v.Keutamaan) + '</div>' : '') + '</section>';
+      }).join('') +
+      (r.Ringkasan ? '<div class="note" style="margin-top:12px"><span class="lbl">Catatan pribadi</span>' + esc(r.Ringkasan) + '</div>' : '') +
+      (r._tags.length ? '<div class="dc-meta" style="margin-top:12px">' + r._tags.map(function (t) { return '<span class="pill tag">#' + esc(t) + '</span>'; }).join('') + '</div>' : '') +
+      '<div class="cap muted" style="margin-top:10px"><i class="bi bi-clock"></i> Dicatat ' + esc(fmtDate(r._ts)) + '</div>' +
+      '<div class="pager-nav" style="margin-top:16px"><button class="pn" data-act="open" data-id="' + (prev ? esc(prev.ID) : '') + '"' + (prev ? '' : ' disabled') + '><small><i class="bi bi-arrow-left"></i> Sebelumnya</small><b>' + (prev ? esc(ttl(prev)) : '—') + '</b></button>' +
+      '<button class="pn next" data-act="open" data-id="' + (next ? esc(next.ID) : '') + '"' + (next ? '' : ' disabled') + '><small>Selanjutnya <i class="bi bi-arrow-right"></i></small><b>' + (next ? esc(ttl(next)) : '—') + '</b></button></div>' +
+      '<button class="dz-fab" data-act="dzikir0"><i class="bi bi-hand-index-thumb"></i> Dzikir</button>';
   }
 
   /* ==========================================================
@@ -427,7 +456,7 @@
     var dalil = j === "Al-Qur'an" || j === 'Hadis';
     $$('#dalilForm .seg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-jenis') === j); });
     $('#hadisFields').hidden = j !== 'Hadis';
-    $('#secArab').hidden = j === 'Nasehat';
+    $('#secArab').hidden = j === 'Nasehat'; $('#secVers').hidden = j === 'Nasehat';
     $('#reqArab').hidden = !dalil; $('#reqTerj').hidden = j === 'Doa';
     $('#reqSumber').hidden = !dalil; $('#reqJudul').hidden = dalil;
     $('#lblSumber').textContent = dalil ? 'Sumber' : (j === 'Nasehat' ? 'Pemberi nasehat / sumber (opsional)' : 'Sumber (opsional)');
@@ -462,6 +491,9 @@
     setJenis(src.Jenis || (S.view === 'daftar' && (S.f.jenis === 'Doa' || S.f.jenis === 'Nasehat') ? S.f.jenis : "Al-Qur'an"));
     $('#fJudul').value = src.Judul || ''; $('#fSumber').value = src.Sumber || ''; $('#fPerawi').value = src.Perawi || ''; $('#fDerajat2').value = src.DerajatHadis || '';
     $('#fArab').value = src.TeksArab || ''; $('#fTerj').value = src.Terjemahan || ''; $('#fRingkas').value = src.Ringkasan || '';
+    var vv = r ? versOf(r) : null;
+    $('#fRiwayat').value = vv ? (vv[0].Riwayat || '') : (src.Riwayat || ''); $('#fKeut').value = vv ? (vv[0].Keutamaan || '') : (src.Keutamaan || '');
+    S.vers = vv ? vv.slice(1).map(function (x) { return Object.assign({}, x); }) : (src.vers || []).slice(); renderVers();
     fillKatSelect(src.Kategori || ''); S.tags = (r ? r._tags : (src.tags || [])).slice(); renderTags();
     $('#fFavChk').checked = !!src.Favorit;
     $('#formTitle').textContent = (r ? 'Ubah ' : 'Tambah ') + nounOf(S.jenis) + (r ? '' : ' Baru');
@@ -474,7 +506,8 @@
   function collectForm() {
     return { Jenis: S.jenis, Judul: $('#fJudul').value.trim(), Sumber: $('#fSumber').value.trim(), Perawi: $('#fPerawi').value.trim(), DerajatHadis: $('#fDerajat2').value,
       TeksArab: $('#fArab').value.trim(), Terjemahan: $('#fTerj').value.trim(), Ringkasan: $('#fRingkas').value.trim(),
-      Kategori: $('#fKategori2').value, tags: S.tags.slice(), Favorit: $('#fFavChk').checked };
+      Kategori: $('#fKategori2').value, tags: S.tags.slice(), Favorit: $('#fFavChk').checked,
+      Riwayat: $('#fRiwayat').value.trim(), Keutamaan: $('#fKeut').value.trim(), vers: S.vers.map(function (x) { return Object.assign({}, x); }) };
   }
   var draftTimer;
   function saveDraft() {
@@ -520,7 +553,7 @@
     if (S.editId) {
       var old = byId(S.editId); if (!old) { toast('error', 'Dalil tidak ditemukan.'); return; }
       var snapshot = Object.assign({}, old);
-      rec = Object.assign({}, old, d, { Tag: d.tags.join(','), DiperbaruiPada: now });
+      rec = Object.assign({}, old, d, { Tag: d.tags.join(','), Versi: buildVersi(d), DiperbaruiPada: now });
       prep(rec);
       S.dalil[S.dalil.indexOf(old)] = rec;
       enqueue('Menyimpan dalil', ['saveDalil', payload(rec)], function () {
@@ -529,7 +562,7 @@
       toast('success', 'Perubahan disimpan.');
       refreshAll(); S.stack = []; go('detail', { detailId: rec.ID });
     } else {
-      rec = prep(Object.assign({ ID: uuid(), TanggalCatat: now, DiperbaruiPada: now }, d, { Tag: d.tags.join(',') }));
+      rec = prep(Object.assign({ ID: uuid(), TanggalCatat: now, DiperbaruiPada: now }, d, { Tag: d.tags.join(','), Versi: buildVersi(d) }));
       S.dalil.unshift(rec);
       enqueue('Menyimpan dalil', ['saveDalil', payload(rec)], function () {
         S.dalil = S.dalil.filter(function (x) { return x.ID !== rec.ID; }); refreshAll();
@@ -558,7 +591,10 @@
   }
   function plainText(r) {
     var head = [r.Judul, (r.Sumber || '') + (r.Perawi ? ' (' + r.Perawi + ')' : '')].filter(function (x) { return x && x.trim(); }).join('\n');
-    return [head, r.TeksArab, r.Terjemahan, r.Ringkasan ? 'Catatan: ' + r.Ringkasan : ''].filter(Boolean).join('\n\n');
+    var vs = versOf(r), body = vs.map(function (v, i) {
+      return (vs.length > 1 ? 'No. ' + (i + 1) + '\n' : '') + [v.Arab, v.Riwayat, v.Arti, v.Keutamaan ? 'Keutamaan: ' + v.Keutamaan : ''].filter(Boolean).join('\n');
+    }).join('\n\n');
+    return [head, body, r.Ringkasan ? 'Catatan: ' + r.Ringkasan : ''].filter(Boolean).join('\n\n');
   }
   function copyText(t) {
     function fallback() {
@@ -660,6 +696,7 @@
     applyArab(Number(S.settings.ukuranArab) || 30);
     $('#setDark').checked = document.documentElement.getAttribute('data-theme') === 'dark';
     $('#setMail').value = S.me.email || '';
+    var g = lsGet('dalil_grp') === '1'; $('#setGrpList').classList.toggle('on', !g); $('#setGrpKat').classList.toggle('on', g); $('#setPrev').checked = lsGet('dalil_prev') !== '0';
     var t = S.settings.terakhirBackup;
     $('#bkInfo').innerHTML = t ? 'Cadangan terakhir: <b>' + esc(new Date(t).toLocaleString('id-ID')) + '</b>' : 'Cadangan terakhir: belum ada';
     var fl = $('#bkFolder'); fl.hidden = !S.urls.folder; if (S.urls.folder) fl.href = S.urls.folder;
@@ -675,21 +712,228 @@
   }
 
   /* ==========================================================
+   *  VERSI BACAAN, MENU, PILIHAN, DZIKIR
+   * ========================================================== */
+  function parseVers(r) {
+    var v = []; try { v = JSON.parse(r.Versi || '[]'); } catch (e) { v = []; }
+    return Array.isArray(v) ? v : [];
+  }
+  function versOf(r) {
+    return r._vers && r._vers.length ? r._vers : [{ Arab: r.TeksArab || '', Riwayat: '', Arti: r.Terjemahan || '', Keutamaan: '' }];
+  }
+  function buildVersi(d) {
+    var a = [{ Arab: d.TeksArab, Riwayat: d.Riwayat || '', Arti: d.Terjemahan, Keutamaan: d.Keutamaan || '' }]
+      .concat((d.vers || []).filter(function (x) { return x.Arab || x.Arti || x.Riwayat || x.Keutamaan; }));
+    if (a.length === 1 && !a[0].Riwayat && !a[0].Keutamaan) return '';
+    return JSON.stringify(a);
+  }
+  function renderVers() {
+    $('#verList').innerHTML = S.vers.map(function (v, i) {
+      return '<div class="verbox"><div class="vh"><span class="chip-n">No. ' + (i + 2) + '</span><span class="spacer"></span>' +
+        '<button type="button" class="icon-btn" data-act="verDel" data-i="' + i + '" aria-label="Hapus versi"><i class="bi bi-trash"></i></button></div>' +
+        '<div class="field"><label>Teks Arab</label><textarea class="ta arab" dir="rtl" lang="ar" rows="3" data-v="' + i + '" data-k="Arab">' + esc(v.Arab) + '</textarea></div>' +
+        '<div class="field"><label>Riwayat singkat</label><input class="inp" maxlength="200" data-v="' + i + '" data-k="Riwayat" value="' + esc(v.Riwayat) + '"></div>' +
+        '<div class="field"><label>Arti</label><textarea class="ta" rows="3" data-v="' + i + '" data-k="Arti">' + esc(v.Arti) + '</textarea></div>' +
+        '<div class="field"><label>Keutamaan</label><textarea class="ta" rows="2" data-v="' + i + '" data-k="Keutamaan">' + esc(v.Keutamaan) + '</textarea></div></div>';
+    }).join('');
+  }
+
+  function menuBox(title, items) {
+    modal((title ? '<h3 class="h-md" style="margin-bottom:6px">' + esc(title) + '</h3>' : '') + '<div class="menu">' + items.map(function (it, i) {
+      return '<button type="button" data-i="' + i + '" class="' + (it[2] ? 'danger' : '') + '"><i class="bi ' + it[0] + '"></i>' + esc(it[1]) + '</button>';
+    }).join('') + '</div>');
+    $('#modalBox').onclick = function (e) {
+      var b = e.target.closest('button[data-i]'); if (!b) return;
+      $('#modalBox').onclick = null; closeModal(); items[Number(b.getAttribute('data-i'))][3]();
+    };
+  }
+  function openMenu(id) {
+    var r = byId(id); if (!r) return;
+    var it = [
+      ['bi-clipboard', 'Salin', false, function () { doCopy(id); }],
+      ['bi-share', 'Bagikan', false, function () { doShare(id); }],
+      ['bi-filetype-pdf', 'Ekspor PDF', false, function () { doPdf([id]); }],
+      ['bi-pencil', 'Ubah', false, function () { openForm(id, true); }],
+      [r.Favorit ? 'bi-star-fill' : 'bi-star', r.Favorit ? 'Hapus dari favorit' : 'Jadikan favorit', false, function () { toggleFav(id); }]
+    ];
+    if (r.Jenis === 'Doa') it.push(['bi-collection', 'Tambah ke Pilihan', false, function () { pilAddTo(id); }]);
+    it.push(['bi-trash', 'Hapus', true, function () { deleteDalil(id); }]);
+    menuBox(ttl(r), it);
+  }
+
+  /* ---------- Pilihan (kumpulan do'a berurutan) ---------- */
+  function pilById(id) { for (var i = 0; i < S.pilihan.length; i++) if (S.pilihan[i].ID === id) return S.pilihan[i]; return null; }
+  function renderPilList() {
+    var box = $('#pilList');
+    if (!S.pilihan.length) { box.innerHTML = '<div class="empty" style="padding:28px 16px;text-align:center"><div class="ico"><i class="bi bi-collection"></i></div><b>Belum ada pilihan</b><p class="muted cap">Buat pilihan untuk merangkai beberapa do\'a, misalnya "Do\'a pagi".</p></div>'; return; }
+    box.innerHTML = S.pilihan.map(function (p, i) {
+      var n = p.Item.filter(function (x) { return byId(x); }).length;
+      return '<div class="drow" data-act="pilOpen" data-id="' + esc(p.ID) + '"><span class="no">' + (i + 1) + '</span><div class="dbody"><div class="dtitle">' + esc(p.Nama) + '</div><div class="dsub">' + n + ' do\'a</div></div>' +
+        '<div class="dside"><button class="icon-btn kebab" data-act="pilMenu" data-id="' + esc(p.ID) + '" aria-label="Menu"><i class="bi bi-three-dots-vertical"></i></button></div></div>';
+    }).join('');
+  }
+  function renderPilDetail() {
+    var p = pilById(S.pilId), box = $('#detailBody');
+    if (!p) { box.innerHTML = '<div class="card empty"><h2 class="h-md">Pilihan tidak ditemukan</h2><button class="btn btn-ghost" data-act="back">Kembali</button></div>'; return; }
+    var items = p.Item.map(byId).filter(Boolean);
+    box.innerHTML = '<div class="dbar"><button class="icon-btn" data-act="back" aria-label="Kembali"><i class="bi bi-arrow-left"></i></button><span class="dpos">Pilihan</span><span class="spacer"></span>' +
+      '<button class="icon-btn" data-act="pilMenu" data-id="' + esc(p.ID) + '" aria-label="Menu"><i class="bi bi-three-dots-vertical"></i></button></div>' +
+      '<h1 class="dtitle-big">' + esc(p.Nama) + '</h1><div class="dmeta">' + items.length + ' do\'a</div>' +
+      (items.length ? items.map(function (r, i) {
+        var v = versOf(r)[0];
+        return '<section class="dver"><div class="dver-head"><span class="chip-n">No. ' + (i + 1) + '</span><button class="link-btn" style="margin-left:8px" data-act="open" data-id="' + esc(r.ID) + '">' + esc(ttl(r)) + '</button></div>' +
+          (v.Arab ? '<div class="arab" dir="rtl" lang="ar">' + esc(v.Arab) + '</div>' : '') + (v.Arti ? '<div class="arti">' + esc(v.Arti) + '</div>' : '') + '</section>';
+      }).join('') : '<div class="muted" style="padding:24px 0;text-align:center">Pilihan ini masih kosong. Pilih menu ⋮ → Ubah untuk menambah do\'a.</div>') +
+      '<button class="dz-fab" data-act="dzikir0"><i class="bi bi-hand-index-thumb"></i> Dzikir</button>';
+  }
+  function pilSave(obj, snap) {
+    var i = S.pilihan.findIndex(function (x) { return x.ID === obj.ID; });
+    if (i < 0) S.pilihan.push(obj); else S.pilihan[i] = obj;
+    enqueue('Menyimpan pilihan', ['savePilihan', { ID: obj.ID, Nama: obj.Nama, Item: obj.Item }], function () {
+      var j = S.pilihan.findIndex(function (x) { return x.ID === obj.ID; });
+      if (snap) { if (j > -1) S.pilihan[j] = snap; } else S.pilihan = S.pilihan.filter(function (x) { return x.ID !== obj.ID; });
+      refreshAll();
+    });
+    refreshAll();
+  }
+  function pilDel(id) {
+    var p = pilById(id); if (!p) return;
+    confirmBox('Hapus pilihan?', '"' + p.Nama + '" dihapus. Do\'a di dalamnya tidak ikut terhapus.', 'Hapus', true).then(function (ok) {
+      if (!ok) return;
+      var idx = S.pilihan.indexOf(p); S.pilihan.splice(idx, 1);
+      enqueue('Menghapus pilihan', ['deletePilihan', id], function () { S.pilihan.splice(idx, 0, p); refreshAll(); });
+      toast('success', 'Pilihan dihapus.');
+      if (S.view === 'detail' && S.pilId === id) { S.pilId = null; S.stack = []; go('daftar'); } else refreshAll();
+    });
+  }
+  function pilAddTo(id) {
+    var it = S.pilihan.map(function (p) {
+      return ['bi-collection', p.Nama, false, function () {
+        if (p.Item.indexOf(id) > -1) { toast('info', 'Sudah ada di "' + p.Nama + '".'); return; }
+        pilSave(Object.assign({}, p, { Item: p.Item.concat([id]) }), JSON.parse(JSON.stringify(p)));
+        toast('success', 'Ditambahkan ke "' + p.Nama + '".');
+      }];
+    });
+    it.push(['bi-plus-lg', 'Buat pilihan baru…', false, function () { pilEdit(null, id); }]);
+    menuBox('Tambah ke Pilihan', it);
+  }
+  function pilEdit(id, preAdd) {
+    var p = id ? pilById(id) : null;
+    S.pe = { ID: p ? p.ID : uuid(), Nama: p ? p.Nama : '', Item: p ? p.Item.slice() : (preAdd ? [preAdd] : []), q: '', snap: p ? JSON.parse(JSON.stringify(p)) : null };
+    var box = $('#modalBox');
+    modal('<h3 class="h-md" style="margin-bottom:10px">' + (p ? 'Ubah Pilihan' : 'Buat Pilihan') + '</h3>' +
+      '<div class="field"><label for="peNama">Nama pilihan</label><input class="inp" id="peNama" maxlength="80" placeholder="Contoh: Do\'a pagi" value="' + esc(S.pe.Nama) + '"></div>' +
+      '<div class="lbl-up" style="margin-top:12px">Urutan do\'a</div><div class="psel" id="peSel"></div>' +
+      '<div class="lbl-up">Tambah do\'a</div><input class="inp" id="peQ" placeholder="Cari do\'a…"><div class="pcand" id="peCand"></div>' +
+      '<div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn btn-ghost" data-pa="cancel">Batal</button><button class="btn btn-primary" data-pa="save">Simpan</button></div>');
+    box.style.maxHeight = '88vh'; box.style.overflowY = 'auto';
+    pePart();
+    box.oninput = function (e) {
+      if (e.target.id === 'peNama') S.pe.Nama = e.target.value;
+      else if (e.target.id === 'peQ') { S.pe.q = e.target.value; pePart(); }
+    };
+    box.onclick = function (e) {
+      var b = e.target.closest('[data-pa]'); if (!b) return;
+      var a = b.getAttribute('data-pa'), i = Number(b.getAttribute('data-i')), it = S.pe.Item;
+      if (a === 'cancel') { closeModal(); return; }
+      if (a === 'save') {
+        var nm = S.pe.Nama.trim(); if (!nm) { toast('warn', 'Nama pilihan wajib diisi.'); $('#peNama').focus(); return; }
+        closeModal(); pilSave({ ID: S.pe.ID, Nama: nm, Item: it.slice() }, S.pe.snap);
+        toast('success', 'Pilihan disimpan.'); return;
+      }
+      if (a === 'rm') it.splice(i, 1);
+      else if (a === 'up' && i > 0) { var t = it[i - 1]; it[i - 1] = it[i]; it[i] = t; }
+      else if (a === 'down' && i < it.length - 1) { var t2 = it[i + 1]; it[i + 1] = it[i]; it[i] = t2; }
+      else if (a === 'add') { var rid = b.getAttribute('data-id'); if (it.indexOf(rid) === -1) it.push(rid); }
+      pePart();
+    };
+    setTimeout(function () { $('#peNama').focus(); }, 30);
+  }
+  function pePart() {
+    var pe = S.pe;
+    $('#peSel').innerHTML = pe.Item.map(function (id, i) {
+      var r = byId(id); if (!r) return '';
+      return '<div class="it"><span class="t">' + (i + 1) + '. ' + esc(ttl(r)) + '</span>' +
+        '<button type="button" data-pa="up" data-i="' + i + '" aria-label="Naik"><i class="bi bi-arrow-up"></i></button>' +
+        '<button type="button" data-pa="down" data-i="' + i + '" aria-label="Turun"><i class="bi bi-arrow-down"></i></button>' +
+        '<button type="button" data-pa="rm" data-i="' + i + '" aria-label="Buang"><i class="bi bi-x-lg"></i></button></div>';
+    }).join('') || '<div class="muted cap" style="padding:10px 12px">Belum ada do\'a dipilih.</div>';
+    var toks = norm(pe.q).split(' ').filter(Boolean);
+    var cand = S.dalil.filter(function (r) {
+      if (r.Jenis !== 'Doa' || pe.Item.indexOf(r.ID) > -1) return false;
+      for (var i = 0; i < toks.length; i++) if (r._q.indexOf(toks[i]) === -1) return false;
+      return true;
+    }).slice(0, 30);
+    $('#peCand').innerHTML = cand.length ? cand.map(function (r) {
+      return '<button type="button" data-pa="add" data-id="' + esc(r.ID) + '"><i class="bi bi-plus-circle"></i><span>' + esc(ttl(r)) + '</span></button>';
+    }).join('') : '<div class="muted cap" style="padding:10px 12px">Tidak ada do\'a lain yang cocok.</div>';
+  }
+
+  /* ---------- Penghitung Dzikir (tersimpan di perangkat) ---------- */
+  var DZ = { cnt: 0, target: 100, round: 0, snd: false, vib: true }, dzLock = false, dzCtx = null;
+  try { var _dz = JSON.parse(lsGet('dalil_dz') || 'null'); if (_dz) DZ = Object.assign(DZ, _dz); } catch (e) { /* abaikan */ }
+  function dzSave() { lsSet('dalil_dz', JSON.stringify(DZ)); }
+  function renderDz(full) {
+    var c = full ? DZ.target : DZ.cnt, pct = Math.round(c / DZ.target * 100);
+    $('#dzNum').textContent = c; $('#dzCnt').textContent = c; $('#dzTgt').textContent = DZ.target; $('#dzRound').textContent = DZ.round;
+    $('#dzTargetLbl').textContent = DZ.target; $('#dzPct').textContent = pct + '%';
+    $('#dzRing').style.strokeDashoffset = String(289 * (1 - c / DZ.target));
+    $('#dzSnd').classList.toggle('on', DZ.snd); $('#dzSnd i').className = 'bi ' + (DZ.snd ? 'bi-volume-up' : 'bi-volume-mute');
+    $('#dzVib').classList.toggle('on', DZ.vib);
+  }
+  function dzBeep(long) {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      dzCtx = dzCtx || new AC(); var o = dzCtx.createOscillator(), g = dzCtx.createGain();
+      o.frequency.value = long ? 880 : 660; g.gain.value = 0.08; o.connect(g); g.connect(dzCtx.destination);
+      o.start(); o.stop(dzCtx.currentTime + (long ? 0.28 : 0.04));
+    } catch (e) { /* abaikan */ }
+  }
+  function dzTap() {
+    if (dzLock) return;
+    DZ.cnt++;
+    var done = DZ.cnt >= DZ.target;
+    if (DZ.snd) dzBeep(done);
+    if (DZ.vib && navigator.vibrate) { try { navigator.vibrate(done ? [90, 50, 90] : 12); } catch (e) { /* abaikan */ } }
+    if (done) {
+      DZ.round++; dzLock = true; renderDz(true);
+      setTimeout(function () { DZ.cnt = 0; dzLock = false; dzSave(); renderDz(); }, 450);
+    } else renderDz();
+    dzSave();
+  }
+  function dzTarget() {
+    var pre = [33, 99, 100, 300, 1000];
+    modal('<h3 class="h-md" style="margin-bottom:10px">Target hitungan</h3><div class="row" style="flex-wrap:wrap;gap:8px">' +
+      pre.map(function (n) { return '<button class="btn ' + (n === DZ.target ? 'btn-primary' : 'btn-ghost') + '" data-t="' + n + '">' + n + 'x</button>'; }).join('') + '</div>' +
+      '<div class="row" style="margin-top:12px"><input class="inp" id="dzCustom" type="number" min="1" max="100000" inputmode="numeric" placeholder="Atau ketik sendiri" style="flex:1"><button class="btn btn-primary" data-t="custom">OK</button></div>');
+    $('#modalBox').onclick = function (e) {
+      var b = e.target.closest('[data-t]'); if (!b) return;
+      var v = b.getAttribute('data-t'), n = v === 'custom' ? Math.round(Number($('#dzCustom').value)) : Number(v);
+      if (!(n >= 1 && n <= 100000)) { toast('warn', 'Target 1–100000.'); return; }
+      $('#modalBox').onclick = null; closeModal(); DZ.target = n; if (DZ.cnt >= n) DZ.cnt = 0; dzSave(); renderDz();
+    };
+  }
+
+  /* ==========================================================
    *  EVENT (delegasi) & INISIALISASI
    * ========================================================== */
   var ACT = {
     nav: function (el) {
       S.editId = null;
-      var v = el.getAttribute('data-view');
-      if (v === 'doa' || v === 'nasehat') {
-        S.f = { q: '', jenis: v === 'doa' ? 'Doa' : 'Nasehat', kat: '', tag: '', derajat: '', rentang: '', urut: S.f.urut, fav: false };
+      var v = el.getAttribute('data-view'); S.pilId = null;
+      if (v === 'favorit') {
+        S.f = { q: '', jenis: '', kat: '', tag: '', derajat: '', rentang: '', urut: S.f.urut, fav: true };
         S.page = 1; syncFilterInputs(); syncOmni(); go('daftar', { reset: true }); return;
       }
-      if (v === 'daftar' && (S.f.jenis === 'Doa' || S.f.jenis === 'Nasehat')) { S.f.jenis = ''; S.page = 1; syncFilterInputs(); }
+      if (v === 'doa' || v === 'nasehat') {
+        S.f = { q: '', jenis: v === 'doa' ? 'Doa' : 'Nasehat', kat: '', tag: '', derajat: '', rentang: '', urut: S.f.urut, fav: false };
+        S.sub = 'list'; S.page = 1; syncFilterInputs(); syncOmni(); go('daftar', { reset: true }); return;
+      }
+      if (v === 'daftar' && (S.f.jenis || S.f.fav)) { S.f.jenis = ''; S.f.fav = false; S.page = 1; syncFilterInputs(); }
       go(v, { reset: true });
     },
     add: function () { openForm(null, false); S.stack = []; },
-    open: function (el) { var id = el.getAttribute('data-id'); if (!id || el.disabled) return; go('detail', { detailId: id, push: S.view !== 'detail' && S.view !== 'form' }); },
+    open: function (el) { var id = el.getAttribute('data-id'); if (!id || el.disabled) return; var push = S.view !== 'detail' && S.view !== 'form'; if (S.pilId) { S.stack.push({ view: 'detail', detailId: S.detailId, editId: S.editId, pilId: S.pilId }); S.pilId = null; push = false; } go('detail', { detailId: id, push: push }); },
     edit: function (el) { openForm(el.getAttribute('data-id'), true); },
     del: function (el) { deleteDalil(el.getAttribute('data-id')); },
     delFromForm: function () { if (S.editId) deleteDalil(S.editId); },
@@ -715,7 +959,23 @@
     katEdit: function (el) { S.katEdit = el.getAttribute('data-id'); renderKategori(); },
     katCancel: function () { S.katEdit = null; renderKategori(); },
     katSave: function (el) { katSave(el.getAttribute('data-id')); },
-    katDel: function (el) { katDel(el.getAttribute('data-id')); }
+    katDel: function (el) { katDel(el.getAttribute('data-id')); },
+    menu: function (el) { openMenu(el.getAttribute('data-id')); },
+    subtab: function (el) { S.sub = el.getAttribute('data-t'); renderList(); },
+    pilNew: function () { pilEdit(null); },
+    pilOpen: function (el) { S.pilId = el.getAttribute('data-id'); go('detail', { push: true }); },
+    pilMenu: function (el) {
+      var id = el.getAttribute('data-id'), p = pilById(id); if (!p) return;
+      menuBox(p.Nama, [['bi-pencil', 'Ubah', false, function () { pilEdit(id); }], ['bi-trash', 'Hapus', true, function () { pilDel(id); }]]);
+    },
+    dzikir0: function () { go('dzikir', { push: true }); },
+    dzTarget: function () { dzTarget(); },
+    dzSnd: function () { DZ.snd = !DZ.snd; dzSave(); renderDz(); if (DZ.snd) dzBeep(false); },
+    dzVib: function () { DZ.vib = !DZ.vib; dzSave(); renderDz(); if (DZ.vib && navigator.vibrate) { try { navigator.vibrate(30); } catch (e) { /* abaikan */ } } },
+    dzReset: function () { confirmBox('Ulangi dari nol?', 'Hitungan dan putaran akan dikosongkan.', 'Ulangi', true).then(function (ok) { if (ok) { DZ.cnt = 0; DZ.round = 0; dzSave(); renderDz(); } }); },
+    verAdd: function () { S.vers.push({ Arab: '', Riwayat: '', Arti: '', Keutamaan: '' }); renderVers(); var t = $('#verList .verbox:last-child textarea'); if (t) t.focus(); saveDraft(); },
+    verDel: function (el) { S.vers.splice(Number(el.getAttribute('data-i')), 1); renderVers(); saveDraft(); },
+    setGrp: function (el) { lsSet('dalil_grp', el.getAttribute('data-v')); renderSettings(); }
   };
   function syncFilterInputs() {
     $('#fJenis').value = S.f.jenis; $('#fKat').value = S.f.kat; $('#fTag').value = S.f.tag;
@@ -739,6 +999,7 @@
     });
     // Form
     $('#dalilForm').addEventListener('submit', submitForm);
+    $('#verList').addEventListener('input', function (e) { var vi = e.target.getAttribute('data-v'); if (vi !== null && S.vers[Number(vi)]) S.vers[Number(vi)][e.target.getAttribute('data-k')] = e.target.value; saveDraft(); });
     $('#dalilForm').addEventListener('input', function (e) { saveDraft(); if (e.target.id === 'fSumber') checkDup(); var f = e.target.closest('.field'); if (f) f.classList.remove('invalid'); });
     $('#dalilForm .seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { setJenis(b.getAttribute('data-jenis')); checkDup(); saveDraft(); } });
     $('#dupLink').addEventListener('click', function () { var id = $('#dupAlert').getAttribute('data-id'); if (id) go('detail', { detailId: id, push: true }); });
@@ -760,6 +1021,8 @@
     $('#katBody').addEventListener('keydown', function (e) { if (e.target.id === 'katEditInp') { if (e.key === 'Enter') katSave(e.target.getAttribute('data-id')); if (e.key === 'Escape') ACT.katCancel(); } });
     // Pengaturan
     $('#setArab').addEventListener('input', function (e) { var n = Number(e.target.value); applyArab(n); saveSetting('ukuranArab', n); });
+    $('#setPrev').addEventListener('change', function (e) { lsSet('dalil_prev', e.target.checked ? '1' : '0'); });
+    $('#dzTap').addEventListener('click', dzTap);
     $('#setDark').addEventListener('change', function (e) { applyTheme(e.target.checked); saveSetting('modeGelap', e.target.checked ? '1' : '0'); });
     // Segarkan diam-diam saat tab kembali aktif (sinkron antar perangkat)
     document.addEventListener('visibilitychange', function () {
@@ -840,7 +1103,7 @@
   }
   function wipeLocal() {
     DalilAPI.clearToken(); lsDel(CACHE_KEY); lsDel(OUTBOX_KEY); lsDel(DRAFT_KEY);
-    S.outbox = []; S.dalil = []; S.kategori = []; undoMap = {}; S.offline = false; S.failed = 0; syncChip();
+    S.outbox = []; S.dalil = []; S.kategori = []; S.pilihan = []; undoMap = {}; S.offline = false; S.failed = 0; syncChip();
   }
   function logout(semua) {
     var warn = S.outbox.length ? ' Ada ' + S.outbox.length + ' perubahan belum terkirim yang akan hilang.' : '';
@@ -892,6 +1155,7 @@
   function ingest(b) {
     S.dalil = (b.dalil || []).map(prep);
     S.kategori = b.kategori || [];
+    S.pilihan = (b.pilihan || []).map(function (p) { return { ID: p.ID, Nama: p.Nama, Item: Array.isArray(p.Item) ? p.Item : String(p.Item || '').split(',').filter(Boolean) }; });
     S.settings = Object.assign(S.settings, b.settings || {});
     S.me = b.me || {};
     S.urls = { folder: b.folderUrl || '', sheet: b.sheetUrl || '' };
@@ -901,7 +1165,7 @@
     var email = S.me.email || '';
     $('#ownerMail').textContent = email || '—'; $('#avatar').textContent = (email[0] || 'P').toUpperCase();
     applyArab(Number(S.settings.ukuranArab) || 30);
-    if (!lsGet('dalil_theme')) applyTheme(S.settings.modeGelap === '1'); else applyTheme(lsGet('dalil_theme') === 'dark');
+    if (!lsGet('dalil_theme')) applyTheme(true); else applyTheme(lsGet('dalil_theme') === 'dark');
     fillKatFilter(); fillTagFilter(); syncFilterInputs();
   }
   function loadData(silent) {

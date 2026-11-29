@@ -72,7 +72,9 @@
     deleteKategori: function (a) { return ['kat.delete', { id: a[0], force: !!a[1] }]; },
     saveSetting:    function (a) { return ['set.save', { key: a[0], val: a[1] }]; },
     backupNow:      function () { return ['backup.now', {}]; },
-    exportPdf:      function (a) { return ['pdf.export', { ids: a[0] }]; }
+    exportPdf:      function (a) { return ['pdf.export', { ids: a[0] }]; },
+    savePilihan:    function (a) { return ['pil.save', a[0]]; },
+    deletePilihan:  function (a) { return ['pil.delete', { id: a[0] }]; }
   };
   function srv(fn) {
     var args = Array.prototype.slice.call(arguments, 1);

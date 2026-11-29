@@ -309,3 +309,116 @@ details.srv summary{cursor:pointer;font-weight:600;color:var(--muted);font-size:
 .mic-btn.rec{background:#fee2e2;color:#b91c1c;border-color:#fca5a5;animation:micpulse 1.2s infinite}
 @keyframes micpulse{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.35)}50%{box-shadow:0 0 0 7px rgba(220,38,38,0)}}
 .dc-actions .link-danger{color:var(--danger,#b91c1c)}
+
+/* =====================================================================
+   TEMA INDIGO (mengikuti contoh aplikasi do'a) — menimpa token sebelumnya
+   ===================================================================== */
+:root{
+  --primary:#5b57d6;--primary-hover:#4a46bf;--primary-deep:#2f2c7a;--on-primary:#fff;
+  --bg:#f6f6fd;--surface:#fff;--surface-2:#f1f1fb;--surface-3:#e9e9fb;
+  --text:#262838;--text-strong:#14152a;--muted:#6a6d86;--border:#e3e3f1;
+  --quran-bg:#e4e3ff;--quran-fg:#4a46bf;--chip-no-bg:#e4e3ff;--chip-no-fg:#4a46bf;
+  --nav-pill:#e4e3ff;--shadow:0 1px 4px rgba(30,30,80,.07);--shadow-hover:0 4px 14px rgba(30,30,80,.1);
+}
+[data-theme="dark"]{
+  --bg:#101218;--surface:#1a1d29;--surface-2:#222636;--surface-3:#282c42;
+  --text:#e3e5f0;--text-strong:#f3f4fb;--muted:#9a9fb6;--border:#2a2f44;
+  --primary:#a9a7f7;--primary-hover:#c4c2ff;--on-primary:#1c1b45;
+  --quran-bg:#2b2e5e;--quran-fg:#c0beff;--chip-no-bg:#2b2e5e;--chip-no-fg:#c0beff;
+  --nav-pill:#2b2e5e;--shadow:0 1px 4px rgba(0,0,0,.4);--shadow-hover:0 4px 14px rgba(0,0,0,.5);
+  --fav-bg:#3a3210;--fav-fg:#fde68a;--danger:#ffb4ab;--danger-bg:#3b1414;
+}
+.sidebar{background:var(--primary-deep)}
+[data-theme="dark"] .sidebar{background:#0c0e14;border-right:1px solid var(--border)}
+.nav-item.active{border-left-color:var(--primary)}
+.bn-item i{padding:4px 18px;border-radius:999px;transition:background .15s;font-size:20px;line-height:20px}
+.bn-item{gap:3px;font-size:11px}
+.bn-item.active{color:var(--text-strong);font-weight:700}
+.bn-item.active i{background:var(--nav-pill);color:var(--primary)}
+.bottom-nav{background:var(--surface-2);border-top:0}
+.fab{display:grid;box-shadow:0 6px 16px rgba(0,0,0,.35);border-radius:18px;width:58px;height:58px}
+.chip-sync{background:var(--quran-bg);color:var(--quran-fg)}
+.main{padding-bottom:calc(var(--bottom-h) + 84px)}
+@media(min-width:1024px){.main{padding-bottom:40px}}
+body.hide-top .topbar{display:none}
+@media(min-width:768px){body.hide-top .topbar{display:flex}}
+
+/* --- Sub-tab (Do'a | Pilihan) --- */
+.subtabs{display:flex;gap:4px;margin:6px 0 10px;border-bottom:1px solid var(--border)}
+.subtabs button{border:0;background:none;padding:10px 18px;font-weight:600;color:var(--muted);position:relative}
+.subtabs button.on{color:var(--primary)}
+.subtabs button.on::after{content:"";position:absolute;left:14px;right:14px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--primary)}
+
+/* --- Daftar bernomor --- */
+.ghead{font-size:16px;font-weight:700;margin:18px 4px 8px;color:var(--text-strong)}
+.dgroup{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.drow{display:flex;gap:12px;align-items:flex-start;padding:14px 12px 14px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s}
+.drow:last-child{border-bottom:0}
+.drow:hover,.drow:active{background:var(--surface-2)}
+.drow .no{flex:none;min-width:28px;height:26px;padding:0 6px;border-radius:7px;background:var(--chip-no-bg);color:var(--chip-no-fg);font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;margin-top:1px}
+.drow .dbody{flex:1;min-width:0}
+.drow .dtitle{font-weight:600;font-size:16px;line-height:22px;color:var(--text-strong)}
+.drow .dsub{font-size:12px;color:var(--muted);margin-top:1px}
+.drow .dprev{margin-top:6px;font-family:var(--font-arab);font-size:20px;line-height:32px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.drow .dprev.ltr{font-family:var(--font);font-size:14px;line-height:22px;color:var(--muted)}
+.drow .dside{display:flex;align-items:center;gap:0;flex:none}
+.drow .dside .fav{color:var(--primary);font-size:16px;margin-right:2px}
+.drow .kebab{width:32px;height:32px;font-size:16px;color:var(--muted)}
+
+/* --- Rincian --- */
+.dbar{display:flex;align-items:center;gap:4px;margin:-4px -4px 6px}
+.dbar .dpos{font-weight:600;color:var(--muted);margin-left:4px}
+.dbar .fav{color:var(--primary)}
+.dtitle-big{text-align:center;font-size:20px;line-height:28px;font-weight:700;margin:8px 4px 4px;color:var(--text-strong)}
+.dmeta{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin-bottom:10px;color:var(--muted);font-size:13px}
+.dver{padding:18px 4px;border-bottom:1px solid var(--border)}
+.dver:last-of-type{border-bottom:0}
+.dver-head{display:flex;align-items:center;margin-bottom:10px}
+.chip-n{display:inline-flex;padding:2px 10px;border-radius:7px;background:var(--chip-no-bg);color:var(--chip-no-fg);font-weight:700;font-size:13px}
+.dver .src-t{font-size:12px;color:var(--muted);margin-left:8px}
+.dver .arab{font-family:var(--font-arab);font-size:var(--arab-size);line-height:2.1;text-align:right;direction:rtl;color:var(--text-strong)}
+.dver .riw{font-family:var(--font-arab);font-size:calc(var(--arab-size) - 8px);text-align:right;direction:rtl;color:var(--text);margin:2px 0 8px}
+.dver .arti{font-size:15px;line-height:24px;color:var(--text);white-space:pre-wrap}
+.dver .keut{margin-top:8px;font-size:15px;line-height:24px;color:var(--text);white-space:pre-wrap}
+.dact{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 8px}
+.dz-fab{position:fixed;right:16px;bottom:calc(var(--bottom-h) + 16px);z-index:25;display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 16px;border:0;border-radius:14px;background:var(--quran-bg);color:var(--quran-fg);font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+@media(min-width:1024px){.dz-fab{bottom:28px;right:32px}}
+.menu{display:flex;flex-direction:column;gap:2px}
+.menu button{display:flex;align-items:center;gap:14px;border:0;background:none;padding:12px 6px;font-size:15px;border-radius:10px;text-align:left}
+.menu button:hover{background:var(--surface-2)}
+.menu button.danger{color:var(--danger)}
+.menu i{font-size:18px;width:22px;text-align:center;color:var(--muted)}
+.menu button.danger i{color:var(--danger)}
+
+/* --- Versi tambahan di form --- */
+.verbox{border:1px solid var(--border);border-radius:14px;padding:12px;background:var(--surface-2)}
+.verbox .vh{display:flex;align-items:center;margin-bottom:8px}
+
+/* --- Editor Pilihan --- */
+.psel{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:12px;overflow:hidden;margin:6px 0 10px;max-height:220px;overflow-y:auto}
+.psel .it{display:flex;align-items:center;gap:6px;padding:8px 8px 8px 12px;border-bottom:1px solid var(--border);font-size:14px}
+.psel .it:last-child{border-bottom:0}
+.psel .it span.t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.psel .it button{width:30px;height:30px;border:0;background:none;color:var(--muted);border-radius:8px}
+.psel .it button:hover{background:var(--surface-2)}
+.pcand{max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:12px;margin-top:6px}
+.pcand button{display:flex;gap:8px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:9px 12px;border-bottom:1px solid var(--border);font-size:14px}
+.pcand button:last-child{border-bottom:0}
+.pcand button:hover{background:var(--surface-2)}
+
+/* --- Dzikir --- */
+.dz{max-width:520px;margin:0 auto}
+.dz-bar{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.dz-tools{display:flex;align-items:center;gap:6px;margin-bottom:18px}
+.dz-tools .icon-btn.on{background:var(--quran-bg);color:var(--quran-fg)}
+.dz-circle{position:relative;display:block;width:min(82vw,340px);height:min(82vw,340px);margin:10px auto;border:0;border-radius:50%;background:radial-gradient(circle at 50% 35%,var(--surface-3),var(--surface) 70%);box-shadow:inset 0 0 40px rgba(0,0,0,.25);-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none}
+.dz-circle:active{transform:scale(.985)}
+.dz-circle svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.dz-circle .trk{fill:none;stroke:var(--border);stroke-width:2}
+.dz-circle .prg{fill:none;stroke:var(--primary);stroke-width:2.4;stroke-linecap:round;stroke-dasharray:289;stroke-dashoffset:289;transition:stroke-dashoffset .25s}
+.dz-num{position:absolute;inset:0;display:grid;place-items:center;font-size:84px;font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:var(--text-strong);font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+.dz-pct{position:absolute;left:50%;top:-4px;transform:translateX(-50%);background:var(--surface);border:1px solid var(--primary);color:var(--primary);border-radius:10px;padding:0 6px;font-size:11px;font-weight:700}
+.dz-foot{display:flex;justify-content:space-between;margin-top:22px;font-size:14px;color:var(--text)}
+.dver .riw{direction:ltr;text-align:start;font-family:var(--font);font-size:14px;color:var(--muted)}
+.dver .arab{font-size:var(--arab-base,30px)}
+.psel .muted,.pcand .muted{display:block}
