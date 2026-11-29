@@ -297,3 +297,7 @@ details.srv summary{cursor:pointer;font-weight:600;color:var(--muted);font-size:
 .install-steps li{margin:4px 0}
 [hidden]{display:none!important}
 @media(display-mode:standalone){.hide-standalone{display:none!important}}
+
+/* Nomor urut pada kartu daftar */
+.no-badge{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;padding:0 8px;border-radius:10px;background:var(--primary-soft,#e0f2f1);color:var(--primary);font-weight:700;font-size:14px;flex:none}
+.dalil-card .dc-src{font-size:1.05rem;font-weight:700}

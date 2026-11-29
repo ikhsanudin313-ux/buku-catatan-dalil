@@ -49,14 +49,15 @@
     r.Favorit = r.Favorit === true || r.Favorit === '1' || r.Favorit === 'TRUE' || r.Favorit === 1;
     r._tags = String(r.Tag || '').split(',').map(function (t) { return t.trim().replace(/^#/, ''); }).filter(Boolean);
     r._ts = Date.parse(r.TanggalCatat) || 0;
-    r._q = norm([r.Sumber, r.Perawi, r.TeksArab, r.Terjemahan, r.Ringkasan, r.Kategori, r.Tag, r.Jenis, r.DerajatHadis].join(' '));
+    r._q = norm([r.Judul, r.Sumber, r.Perawi, r.TeksArab, r.Terjemahan, r.Ringkasan, r.Kategori, r.Tag, r.Jenis, r.DerajatHadis].join(' '));
     return r;
   }
   function payload(r) {
-    return { ID: r.ID, Jenis: r.Jenis, Sumber: r.Sumber, Perawi: r.Perawi || '', TeksArab: r.TeksArab, Terjemahan: r.Terjemahan,
+    return { ID: r.ID, Jenis: r.Jenis, Judul: r.Judul || '', Sumber: r.Sumber, Perawi: r.Perawi || '', TeksArab: r.TeksArab, Terjemahan: r.Terjemahan,
       Ringkasan: r.Ringkasan || '', Kategori: r.Kategori || '', Tag: (r._tags || []).join(','), DerajatHadis: r.DerajatHadis || '',
       Favorit: !!r.Favorit, TanggalCatat: r.TanggalCatat };
   }
+  function ttl(r) { return r.Judul || r.Sumber; }
   function byId(id) { for (var i = 0; i < S.dalil.length; i++) if (S.dalil[i].ID === id) return S.dalil[i]; return null; }
   function sortedAll() { return S.dalil.slice().sort(function (a, b) { return b._ts - a._ts; }); }
   function fmtDate(ts) {
@@ -260,11 +261,11 @@
   }
   function miniRow(r) {
     return '<button class="mini" data-act="open" data-id="' + esc(r.ID) + '">' + jenisBadge(r) +
-      '<span class="t"><b>' + esc(r.Sumber) + '</b><span>' + esc(r.Terjemahan) + '</span></span>' + derajatBadge(r) +
+      '<span class="t"><b>' + esc(ttl(r)) + '</b><span>' + esc(r.Judul ? r.Sumber : r.Terjemahan) + '</span></span>' + derajatBadge(r) +
       (r.Favorit ? '<i class="bi bi-star-fill" style="color:var(--gold)"></i>' : '') + '</button>';
   }
   function todayCard(r) {
-    return '<div class="card today stack" style="gap:12px"><div class="dc-head"><span class="badge b-neutral"><i class="bi bi-lightbulb"></i> Dalil Hari Ini</span><button class="dc-src" data-act="open" data-id="' + esc(r.ID) + '">' + esc(r.Sumber) + '</button><span class="spacer"></span>' +
+    return '<div class="card today stack" style="gap:12px"><div class="dc-head"><span class="badge b-neutral"><i class="bi bi-lightbulb"></i> Dalil Hari Ini</span><button class="dc-src" data-act="open" data-id="' + esc(r.ID) + '">' + esc(ttl(r)) + '</button><span class="spacer"></span>' +
       '<button class="icon-btn" data-act="today" aria-label="Ganti dalil"><i class="bi bi-arrow-repeat"></i></button>' + starBtn(r) +
       '<button class="icon-btn" data-act="copy" data-id="' + esc(r.ID) + '" aria-label="Salin"><i class="bi bi-clipboard"></i></button></div>' +
       '<div class="arab-block big" dir="rtl" lang="ar">' + esc(r.TeksArab) + '</div>' +
@@ -311,7 +312,7 @@
     });
     out.sort(function (a, b) {
       if (f.urut === 'lama') return a._ts - b._ts;
-      if (f.urut === 'az') return a.Sumber.localeCompare(b.Sumber, 'id', { numeric: true });
+      if (f.urut === 'az') return ttl(a).localeCompare(ttl(b), 'id', { numeric: true });
       if (f.urut === 'fav') return (b.Favorit - a.Favorit) || (b._ts - a._ts);
       return b._ts - a._ts;
     });
@@ -336,7 +337,7 @@
         (total ? '<button class="btn btn-ghost" data-act="resetF">Reset filter</button>' : '<button class="btn btn-primary" data-act="add"><i class="bi bi-plus-lg"></i> Tambah Dalil</button>') + '</div>';
       $('#pager').innerHTML = ''; return;
     }
-    $('#listCards').innerHTML = slice.map(function (r) { return card(r, f.q); }).join('');
+    $('#listCards').innerHTML = slice.map(function (r, i) { return card(r, f.q, (S.page - 1) * PAGE_SIZE + i + 1); }).join('');
     var p = '<button class="pg" data-act="page" data-p="' + (S.page - 1) + '"' + (S.page <= 1 ? ' disabled' : '') + ' aria-label="Sebelumnya"><i class="bi bi-chevron-left"></i></button>';
     pageNums(S.page, pages).forEach(function (n) { p += n === '…' ? '<span class="muted">…</span>' : '<button class="pg' + (n === S.page ? ' on' : '') + '" data-act="page" data-p="' + n + '">' + n + '</button>'; });
     p += '<button class="pg" data-act="page" data-p="' + (S.page + 1) + '"' + (S.page >= pages ? ' disabled' : '') + ' aria-label="Berikutnya"><i class="bi bi-chevron-right"></i></button>';
@@ -348,10 +349,10 @@
     for (var j = Math.max(2, cur - 1); j <= Math.min(total - 1, cur + 1); j++) s.push(j);
     if (cur < total - 2) s.push('…'); s.push(total); return s;
   }
-  function card(r, q) {
-    return '<article class="card dalil-card hover"><div class="dc-head">' + jenisBadge(r) + derajatBadge(r) +
-      '<button class="dc-src" data-act="open" data-id="' + esc(r.ID) + '">' + esc(r.Sumber) + '</button><span class="spacer"></span>' + starBtn(r) + '</div>' +
-      '<div class="arab-block" dir="rtl" lang="ar">' + esc(r.TeksArab) + '</div>' +
+  function card(r, q, no) {
+    return '<article class="card dalil-card hover"><div class="dc-head"><span class="no-badge">' + no + '</span>' + jenisBadge(r) + derajatBadge(r) +
+      '<button class="dc-src" data-act="open" data-id="' + esc(r.ID) + '">' + esc(ttl(r)) + '</button><span class="spacer"></span>' + starBtn(r) + '</div>' +
+      (r.Judul ? '<div class="cap muted" style="margin:-4px 0 6px">' + esc(r.Sumber) + '</div>' : '') + '<div class="arab-block" dir="rtl" lang="ar">' + esc(r.TeksArab) + '</div>' +
       '<div class="lbl-up">Terjemahan</div><div class="dc-tr">' + hl(r.Terjemahan, q) + '</div>' +
       (r.Ringkasan ? '<div class="note"><span class="lbl">Catatan pribadi</span>' + hl(r.Ringkasan.length > 220 ? r.Ringkasan.slice(0, 220) + '…' : r.Ringkasan, q) + '</div>' : '') +
       '<div class="dc-meta">' + (r.Kategori ? '<span class="pill cat">' + esc(r.Kategori) + '</span>' : '') +
@@ -385,7 +386,7 @@
       '<button class="btn btn-soft btn-sm" data-act="edit" data-id="' + esc(r.ID) + '"><i class="bi bi-pencil"></i> Edit</button>' +
       '<button class="icon-btn link-danger" data-act="del" data-id="' + esc(r.ID) + '" aria-label="Hapus"><i class="bi bi-trash"></i></button></div>' +
       '<div class="row" style="margin:16px 0 6px">' + jenisBadge(r) + derajatBadge(r) + '</div>' +
-      '<h1 class="h-xl" style="margin-bottom:4px">' + esc(r.Sumber) + '</h1>' +
+      '<h1 class="h-xl" style="margin-bottom:4px">' + esc(ttl(r)) + '</h1>' + (r.Judul ? '<div class="muted" style="margin-bottom:6px">' + esc(r.Sumber) + '</div>' : '') +
       '<div class="cap muted row" style="gap:14px">' + (r.Perawi ? '<span><i class="bi bi-person"></i> ' + esc(r.Perawi) + '</span>' : '') + '<span><i class="bi bi-clock"></i> Dicatat ' + esc(fmtDate(r._ts)) + '</span></div>' +
       '<div class="arab-block big" dir="rtl" lang="ar" style="margin:16px 0">' + esc(r.TeksArab) + '</div>' +
       '<div class="reader"><h3>Terjemahan Bahasa Indonesia</h3><div class="card"><p style="font-style:italic">' + esc(r.Terjemahan) + '</p></div>' +
@@ -431,7 +432,7 @@
     if (!r) { try { d = JSON.parse(lsGet(DRAFT_KEY) || 'null'); } catch (e) { d = null; } }
     var src = r || d || {};
     setJenis(src.Jenis || "Al-Qur'an");
-    $('#fSumber').value = src.Sumber || ''; $('#fPerawi').value = src.Perawi || ''; $('#fDerajat2').value = src.DerajatHadis || '';
+    $('#fJudul').value = src.Judul || ''; $('#fSumber').value = src.Sumber || ''; $('#fPerawi').value = src.Perawi || ''; $('#fDerajat2').value = src.DerajatHadis || '';
     $('#fArab').value = src.TeksArab || ''; $('#fTerj').value = src.Terjemahan || ''; $('#fRingkas').value = src.Ringkasan || '';
     fillKatSelect(src.Kategori || ''); S.tags = (r ? r._tags : (src.tags || [])).slice(); renderTags();
     $('#fFavChk').checked = !!src.Favorit;
@@ -443,7 +444,7 @@
     checkDup();
   }
   function collectForm() {
-    return { Jenis: S.jenis, Sumber: $('#fSumber').value.trim(), Perawi: $('#fPerawi').value.trim(), DerajatHadis: $('#fDerajat2').value,
+    return { Jenis: S.jenis, Judul: $('#fJudul').value.trim(), Sumber: $('#fSumber').value.trim(), Perawi: $('#fPerawi').value.trim(), DerajatHadis: $('#fDerajat2').value,
       TeksArab: $('#fArab').value.trim(), Terjemahan: $('#fTerj').value.trim(), Ringkasan: $('#fRingkas').value.trim(),
       Kategori: $('#fKategori2').value, tags: S.tags.slice(), Favorit: $('#fFavChk').checked };
   }
@@ -453,7 +454,7 @@
     clearTimeout(draftTimer);
     draftTimer = setTimeout(function () {
       var d = collectForm();
-      if (d.Sumber || d.TeksArab || d.Terjemahan) { lsSet(DRAFT_KEY, JSON.stringify(d)); $('#draftNote').innerHTML = '<i class="bi bi-cloud-check"></i> Draf tersimpan otomatis'; }
+      if (d.Judul || d.Sumber || d.TeksArab || d.Terjemahan) { lsSet(DRAFT_KEY, JSON.stringify(d)); $('#draftNote').innerHTML = '<i class="bi bi-cloud-check"></i> Draf tersimpan otomatis'; }
     }, 600);
   }
   function normSrc(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
@@ -525,7 +526,7 @@
     });
   }
   function plainText(r) {
-    return r.Sumber + (r.Perawi ? ' (' + r.Perawi + ')' : '') + '\n\n' + r.TeksArab + '\n\n' + r.Terjemahan + (r.Ringkasan ? '\n\nCatatan: ' + r.Ringkasan : '');
+    return (r.Judul ? r.Judul + '\n' : '') + r.Sumber + (r.Perawi ? ' (' + r.Perawi + ')' : '') + '\n\n' + r.TeksArab + '\n\n' + r.Terjemahan + (r.Ringkasan ? '\n\nCatatan: ' + r.Ringkasan : '');
   }
   function copyText(t) {
     function fallback() {
@@ -560,7 +561,7 @@
     }).catch(function (e) { toast('error', e.network ? 'PDF butuh koneksi internet.' : 'PDF gagal: ' + e.message); });
   }
   function exportCsv() {
-    var H = ['Jenis', 'Sumber', 'Perawi', 'TeksArab', 'Terjemahan', 'Ringkasan', 'Kategori', 'Tag', 'DerajatHadis', 'Favorit', 'TanggalCatat'];
+    var H = ['Judul', 'Jenis', 'Sumber', 'Perawi', 'TeksArab', 'Terjemahan', 'Ringkasan', 'Kategori', 'Tag', 'DerajatHadis', 'Favorit', 'TanggalCatat'];
     var q = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
     var rows = [H.join(',')].concat(sortedAll().map(function (r) { return H.map(function (h) { return q(h === 'Favorit' ? (r.Favorit ? 'Ya' : 'Tidak') : r[h]); }).join(','); }));
     var blob = new Blob(['﻿' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
